@@ -68,6 +68,7 @@ class DeviceCalibration {
    * @param deviceVersion the public device version.
    * @param userProvidedT_Device_Cpf optional transform for `CpfType::UserBased`. It does not
    * change the default CPF or persist in calibration JSON.
+   * @param deviceVersionName optional device version name, independent of the device enum.
    */
   DeviceCalibration(
       const std::map<std::string, CameraCalibration>& cameraCalibs = {},
@@ -79,7 +80,8 @@ class DeviceCalibration {
       const std::string& deviceSubtype = {},
       const std::string& originLabel = {},
       const DeviceVersion& deviceVersion = DeviceVersion::Gen1,
-      const std::optional<Sophus::SE3d>& userProvidedT_Device_Cpf = std::nullopt);
+      const std::optional<Sophus::SE3d>& userProvidedT_Device_Cpf = std::nullopt,
+      const std::string& deviceVersionName = {});
 
   /**
    * @brief returns all labels for all the sensors
@@ -184,6 +186,9 @@ class DeviceCalibration {
    */
   DeviceVersion getDeviceVersion() const;
 
+  /** @brief Returns the supplied device version name, or an empty string if none was supplied. */
+  std::string getDeviceVersionName() const;
+
   /**
    * @brief Get the subtype of device. For Aria Gen1, this is 'DVT-S' or 'DVT-L' to indicate the
    * size of the Aria unit.
@@ -271,6 +276,7 @@ class DeviceCalibration {
   Sophus::SE3d svdT_Device_Cpf_;
   std::optional<Sophus::SE3d> userProvidedT_Device_Cpf_;
 
+  std::string deviceVersionName_;
   std::string deviceSubtype_;
   std::string originLabel_;
   DeviceVersion deviceVersion_;

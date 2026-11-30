@@ -1120,6 +1120,10 @@ inline void declareDeviceCalibration(py::module& m) {
           &DeviceCalibration::getDeviceVersion,
           "Get the version of device, e.g. Gen1 or Gen2.")
       .def(
+          "get_device_version_name",
+          &DeviceCalibration::getDeviceVersionName,
+          "Returns the supplied device version name or an empty string if none was supplied.")
+      .def(
           "get_device_subtype",
           &DeviceCalibration::getDeviceSubtype,
           "Get the subtype of device. For Aria, this is 'DVT-S' or 'DVT-L' to indicate the size of"

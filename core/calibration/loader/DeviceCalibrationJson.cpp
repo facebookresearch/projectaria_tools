@@ -79,15 +79,17 @@ std::optional<DeviceCalibration> deviceCalibrationFromJson(const std::string& ca
   patchSyntheticHomeCalib(json);
 
   // Parse in Device version and subtype
-  std::string deviceSubtype;
-  DeviceVersion deviceVersion = DeviceVersion::NotValid;
-  if (json.contains("DeviceClassInfo")) {
-    deviceVersion = fromDeviceClassName(json["DeviceClassInfo"]["DeviceClass"]);
-    deviceSubtype = json["DeviceClassInfo"]["BuildVersion"];
-  }
+  const auto& deviceClassInfo = json.at("DeviceClassInfo");
+  const std::string deviceVersionName = deviceClassInfo.at("DeviceClass");
+  const std::string deviceSubtype = deviceClassInfo.at("BuildVersion");
+  const DeviceVersion deviceVersion = fromDeviceClassName(deviceVersionName);
 
-  // Create a Camera Config builder to parse in camera default config information
-  CameraConfigBuilder cameraConfigBuilder(deviceVersion);
+  // Named devices outside the built-in profiles must provide their own camera config.
+  const bool hasCustomDeviceName = deviceVersion == DeviceVersion::NotValid &&
+      !deviceVersionName.empty() &&
+      deviceVersionName != deviceVersionToString(DeviceVersion::NotValid);
+  const auto cameraConfigBuilder =
+      hasCustomDeviceName ? CameraConfigBuilder{} : CameraConfigBuilder(deviceVersion);
 
   std::map<std::string, CameraCalibration> cameraCalibs;
   std::map<std::string, ImuCalibration> imuCalibs;
@@ -137,7 +139,9 @@ std::optional<DeviceCalibration> deviceCalibrationFromJson(const std::string& ca
 
   // Check validity of origin label, and only create DeviceCadExtrinsics if it is valid
   const auto originSensorLabel = getOriginSensorLabel(json["OriginSpecification"]);
-  DeviceCadExtrinsics deviceCadExtrinsics(deviceVersion, deviceSubtype, originSensorLabel);
+  const auto deviceCadExtrinsics = hasCustomDeviceName
+      ? DeviceCadExtrinsics::fromCsv("", originSensorLabel)
+      : DeviceCadExtrinsics(deviceVersion, deviceSubtype, originSensorLabel);
 
   return DeviceCalibration{
       cameraCalibs,
@@ -148,7 +152,9 @@ std::optional<DeviceCalibration> deviceCalibrationFromJson(const std::string& ca
       deviceCadExtrinsics,
       deviceSubtype,
       originSensorLabel,
-      deviceVersion};
+      deviceVersion,
+      std::nullopt,
+      deviceVersionName};
 }
 
 // Main function to serialize DeviceCalibration to JSON string
@@ -168,7 +174,12 @@ std::string deviceCalibrationToJson(const DeviceCalibration& deviceCalib) {
 
   // Device class information
   json["DeviceClassInfo"]["BuildVersion"] = deviceCalib.getDeviceSubtype();
-  json["DeviceClassInfo"]["DeviceClass"] = deviceVersionToString(deviceCalib.getDeviceVersion());
+  const auto deviceVersion = deviceCalib.getDeviceVersion();
+  const auto deviceVersionName = deviceCalib.getDeviceVersionName();
+  json["DeviceClassInfo"]["DeviceClass"] =
+      deviceVersion == DeviceVersion::NotValid && !deviceVersionName.empty()
+      ? deviceVersionName
+      : deviceVersionToString(deviceVersion);
 
   // Origin specification
   json["OriginSpecification"]["Type"] = "Custom";

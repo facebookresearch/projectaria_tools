@@ -33,6 +33,7 @@ struct CameraConfigData {
 
 class CameraConfigBuilder {
  public:
+  CameraConfigBuilder() = default;
   explicit CameraConfigBuilder(const DeviceVersion& deviceVersion);
 
   std::optional<CameraConfigData> getCameraConfigData(const std::string& cameraLabel) const;

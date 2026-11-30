@@ -38,7 +38,8 @@ DeviceCalibration::DeviceCalibration(
     const std::string& deviceSubtype,
     const std::string& originLabel,
     const DeviceVersion& deviceVersion,
-    const std::optional<Sophus::SE3d>& userProvidedT_Device_Cpf)
+    const std::optional<Sophus::SE3d>& userProvidedT_Device_Cpf,
+    const std::string& deviceVersionName)
     : cameraCalibs_(cameraCalibs),
       imuCalibs_(imuCalibs),
       magnetometerCalibs_(magnetometerCalibs),
@@ -46,6 +47,7 @@ DeviceCalibration::DeviceCalibration(
       microphoneCalibs_(microphoneCalibs),
       deviceCadExtrinsics_(deviceCadExtrinsics),
       userProvidedT_Device_Cpf_(userProvidedT_Device_Cpf),
+      deviceVersionName_(deviceVersionName),
       deviceSubtype_(deviceSubtype),
       originLabel_(originLabel),
       deviceVersion_(deviceVersion) {
@@ -253,6 +255,10 @@ std::optional<AriaMicCalibration> DeviceCalibration::getAriaMicrophoneCalib() co
 
 DeviceVersion DeviceCalibration::getDeviceVersion() const {
   return deviceVersion_;
+}
+
+std::string DeviceCalibration::getDeviceVersionName() const {
+  return deviceVersionName_;
 }
 
 std::string DeviceCalibration::getDeviceSubtype() const {
