@@ -93,18 +93,8 @@ std::optional<std::pair<std::string, Sophus::SE3d>> readSingleCsvLine(const std:
   return std::make_pair(label, Sophus::SE3d(Sophus::makeRotationMatrix(rot), translation));
 }
 
-// Helper function to load DeviceCadExtrinsics as a map<label, SE3> from a csv file
-std::optional<std::unordered_map<std::string, Sophus::SE3d>> loadCadExtrinsicsFromCsvFile(
-    const DeviceVersion& deviceVersion,
-    const std::string& deviceSubType) {
-  // Only Gen2 may lack a CAD table; for Gen1 the throwing loader reports the missing table.
-  const auto maybeCsvStr = deviceVersion == DeviceVersion::Gen2
-      ? maybeLoadDeviceCadExtrinsicsCsvAsString(deviceVersion, deviceSubType)
-      : loadDeviceCadExtrinsicsCsvAsString(deviceVersion, deviceSubType);
-  if (!maybeCsvStr.has_value()) {
-    return std::nullopt;
-  }
-  std::istringstream csvStream(*maybeCsvStr);
+std::unordered_map<std::string, Sophus::SE3d> parseCadExtrinsicsCsv(const std::string& csv) {
+  std::istringstream csvStream(csv);
 
   // Read csv lines into label->pose mapping
   std::unordered_map<std::string, Sophus::SE3d> labelToT_Cpf_Sensor;
@@ -126,6 +116,23 @@ std::optional<std::unordered_map<std::string, Sophus::SE3d>> loadCadExtrinsicsFr
 }
 
 } // namespace
+
+DeviceCadExtrinsics DeviceCadExtrinsics::fromCsv(
+    const std::string& csv,
+    const std::string& originSensorLabel) {
+  DeviceCadExtrinsics cad;
+  cad.deviceVersion_ = DeviceVersion::NotValid;
+  cad.originSensorLabel_ = originSensorLabel;
+  cad.labelToT_Cpf_Sensor_ = parseCadExtrinsicsCsv(csv);
+  if (!cad.labelToT_Cpf_Sensor_.empty()) {
+    const auto origin = cad.labelToT_Cpf_Sensor_.find(originSensorLabel);
+    if (origin == cad.labelToT_Cpf_Sensor_.end()) {
+      throw std::invalid_argument("No CAD pose for origin sensor: " + originSensorLabel);
+    }
+    cad.T_Device_Cpf_ = origin->second.inverse();
+  }
+  return cad;
+}
 
 DeviceCadExtrinsics::DeviceCadExtrinsics(
     const DeviceVersion& deviceVersion,
@@ -153,8 +160,10 @@ DeviceCadExtrinsics::DeviceCadExtrinsics(
   }
 
   // Load CAD extrinsics from config files
-  const auto maybeLabelToT_Cpf_Sensor = loadCadExtrinsicsFromCsvFile(deviceVersion, deviceSubType);
-  if (!maybeLabelToT_Cpf_Sensor.has_value()) {
+  const auto maybeCsv = deviceVersion == DeviceVersion::Gen2
+      ? maybeLoadDeviceCadExtrinsicsCsvAsString(deviceVersion, deviceSubType)
+      : loadDeviceCadExtrinsicsCsvAsString(deviceVersion, deviceSubType);
+  if (!maybeCsv.has_value()) {
     // A Gen2 build version without a CAD table still loads, so its sensors' factory calibration
     // can be used. T_Device_Cpf is then identity and the CAD lookups return nothing.
     fmt::print(
@@ -163,7 +172,7 @@ DeviceCadExtrinsics::DeviceCadExtrinsics(
         deviceSubType);
     return;
   }
-  labelToT_Cpf_Sensor_ = maybeLabelToT_Cpf_Sensor.value();
+  labelToT_Cpf_Sensor_ = parseCadExtrinsicsCsv(*maybeCsv);
 
   // Ensure that origin sensor label is valid
   if (labelToT_Cpf_Sensor_.find(originSensorLabel) == labelToT_Cpf_Sensor_.end()) {

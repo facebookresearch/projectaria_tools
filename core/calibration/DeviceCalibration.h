@@ -34,6 +34,8 @@ namespace projectaria::tools::calibration {
  * against, and falls back to `CadBased` when that alignment is not possible. The two differ by
  * the unit's manufacturing tolerance, 1.15 to 2.53 deg across the Aria Gen2 units sampled, so
  * eye gaze read against the wrong one is rotated by that much.
+ * <br>`UserBased` uses the CPF transform supplied by the loader, independently of CAD and
+ * SVD. An explicit request fails if no such transform was supplied.
  * <br>`Default` resolves per generation, `CadBased` on Gen1 and `SvdBased` on Gen2. That is a
  * convention rather than a measurement, since the deviation is per unit; pass a frame explicitly
  * when it matters.
@@ -41,7 +43,9 @@ namespace projectaria::tools::calibration {
 enum class CpfType {
   CadBased,
   SvdBased,
-  Default,
+  UserBased = 3,
+  // Preserve the serialized value of Default in existing Python pickles.
+  Default = 2,
 };
 
 /**
@@ -61,6 +65,9 @@ class DeviceCalibration {
    * @param deviceSubtype the subtype of the device. For Aria, this would be "DVT-S' or "DVT-L".
    * @param originLabel the label identifying the origin of the calibration extrinsics, which needs
    to be a sensor within this device. This is basically the "Device" frame in `T_Device_Sensor`.
+   * @param deviceVersion the public device version.
+   * @param userProvidedT_Device_Cpf optional transform for `CpfType::UserBased`. It does not
+   * change the default CPF or persist in calibration JSON.
    */
   DeviceCalibration(
       const std::map<std::string, CameraCalibration>& cameraCalibs = {},
@@ -71,7 +78,8 @@ class DeviceCalibration {
       const DeviceCadExtrinsics& deviceCadExtrinsics = {},
       const std::string& deviceSubtype = {},
       const std::string& originLabel = {},
-      const DeviceVersion& deviceVersion = DeviceVersion::Gen1);
+      const DeviceVersion& deviceVersion = DeviceVersion::Gen1,
+      const std::optional<Sophus::SE3d>& userProvidedT_Device_Cpf = std::nullopt);
 
   /**
    * @brief returns all labels for all the sensors
@@ -206,8 +214,8 @@ class DeviceCalibration {
    * @param getCadValue Which sensor pose: the per-instance calibrated one (`false`, default), or
    * the CAD design value (`true`).
    * @param cpfType Which CPF to express that pose in; see `CpfType`. `getCadValue = true` is
-   * answered from the CAD table, so it rejects `CpfType::SvdBased` with `std::invalid_argument`
-   * and keeps `CpfType::Default` on CAD rather than following the generation.
+   * answered from the CAD table, so it rejects `CpfType::SvdBased` and `CpfType::UserBased`
+   * with `std::invalid_argument` and keeps `CpfType::Default` on CAD.
    */
   std::optional<Sophus::SE3d> getT_Cpf_Sensor(
       const std::string& label,
@@ -261,6 +269,7 @@ class DeviceCalibration {
 
   DeviceCadExtrinsics deviceCadExtrinsics_;
   Sophus::SE3d svdT_Device_Cpf_;
+  std::optional<Sophus::SE3d> userProvidedT_Device_Cpf_;
 
   std::string deviceSubtype_;
   std::string originLabel_;

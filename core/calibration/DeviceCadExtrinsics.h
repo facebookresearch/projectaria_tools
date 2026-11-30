@@ -32,6 +32,11 @@ class DeviceCadExtrinsics {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
  public:
   DeviceCadExtrinsics() = default;
+
+  /** Loads explicit sensor poses in CPF from a CAD CSV. The inverse pose of the origin sensor
+   * defines `T_Device_Cpf`. An empty CSV provides no CAD poses.
+   */
+  static DeviceCadExtrinsics fromCsv(const std::string& csv, const std::string& originSensorLabel);
   /**
    * @brief Construct for Cad extrinsics based on device version, sub type and origin label.
    * @param[in] deviceVersion the device version: {Gen1, Gen2}.

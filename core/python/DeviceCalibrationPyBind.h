@@ -71,11 +71,11 @@ inline void declareCpfType(py::module& m) {
   py::enum_<CpfType>(
       m,
       "CpfType",
-      "A enum class that represents which central pupil frame (CPF) an accessor reports against:"
-      " CadBased, SvdBased, Default. Default resolves per generation, CadBased on Gen1 and"
-      " SvdBased on Gen2.")
+      "An enum that selects which central pupil frame (CPF) an accessor reports against."
+      " Default selects CadBased on Gen1 and SvdBased on Gen2. UserBased must be requested explicitly.")
       .value("CadBased", CpfType::CadBased)
       .value("SvdBased", CpfType::SvdBased)
+      .value("UserBased", CpfType::UserBased)
       .value("Default", CpfType::Default)
       // No export_values(): `calibration.Default` is too generic a name to publish.
       .def(
@@ -87,6 +87,7 @@ inline void declareCpfType(py::module& m) {
                 switch (static_cast<CpfType>(state)) {
                   case CpfType::CadBased:
                   case CpfType::SvdBased:
+                  case CpfType::UserBased:
                   case CpfType::Default:
                     return static_cast<CpfType>(state);
                 }
@@ -1145,8 +1146,8 @@ inline void declareDeviceCalibration(py::module& m) {
           py::arg("cpf_type") = CpfType::Default,
           "returns calibrated sensor extrinsics in CPF frame given a label."
           " `get_cad_value = True` returns the CAD design pose of the sensor instead of the"
-          " per-instance calibrated one, and is answered from the CAD table; CpfType.SvdBased is"
-          " rejected there with ValueError, and CpfType.Default stays on CAD.")
+          " per-instance calibrated one, and is answered from the CAD table; CpfType.SvdBased and"
+          " CpfType.UserBased are rejected there with ValueError, and CpfType.Default stays on CAD.")
       .def(
           "get_origin_label",
           &DeviceCalibration::getOriginLabel,

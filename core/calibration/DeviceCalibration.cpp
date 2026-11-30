@@ -37,13 +37,15 @@ DeviceCalibration::DeviceCalibration(
     const DeviceCadExtrinsics& deviceCadExtrinsics,
     const std::string& deviceSubtype,
     const std::string& originLabel,
-    const DeviceVersion& deviceVersion)
+    const DeviceVersion& deviceVersion,
+    const std::optional<Sophus::SE3d>& userProvidedT_Device_Cpf)
     : cameraCalibs_(cameraCalibs),
       imuCalibs_(imuCalibs),
       magnetometerCalibs_(magnetometerCalibs),
       barometerCalibs_(barometerCalibs),
       microphoneCalibs_(microphoneCalibs),
       deviceCadExtrinsics_(deviceCadExtrinsics),
+      userProvidedT_Device_Cpf_(userProvidedT_Device_Cpf),
       deviceSubtype_(deviceSubtype),
       originLabel_(originLabel),
       deviceVersion_(deviceVersion) {
@@ -261,6 +263,7 @@ CpfType DeviceCalibration::resolveCpfType(CpfType cpfType) const {
   switch (cpfType) {
     case CpfType::CadBased:
     case CpfType::SvdBased:
+    case CpfType::UserBased:
       return cpfType;
     case CpfType::Default:
       return deviceVersion_ == DeviceVersion::Gen2 ? CpfType::SvdBased : CpfType::CadBased;
@@ -274,6 +277,11 @@ Sophus::SE3d DeviceCalibration::getT_Device_Cpf(CpfType cpfType) const {
       return svdT_Device_Cpf_;
     case CpfType::CadBased:
       return deviceCadExtrinsics_.getT_Device_Cpf();
+    case CpfType::UserBased:
+      if (!userProvidedT_Device_Cpf_.has_value()) {
+        throw std::invalid_argument("No user-provided CPF transform was supplied.");
+      }
+      return *userProvidedT_Device_Cpf_;
     case CpfType::Default:
       break;
   }
@@ -283,40 +291,17 @@ Sophus::SE3d DeviceCalibration::getT_Device_Cpf(CpfType cpfType) const {
 std::optional<Sophus::SE3d> DeviceCalibration::getT_Device_Sensor(
     const std::string& label,
     bool getCadValue) const {
-  // If specified getting extrinsics from CAD
   if (getCadValue) {
     return deviceCadExtrinsics_.getT_Device_Sensor(label);
-  } else {
-    // Get calibrated extrinsics for camera
-    if (label == "camera-slam-left" || label == "camera-slam-right" || label == "camera-rgb" ||
-        label == "camera-et-left" || label == "camera-et-right" || label == "slam-front-left" ||
-        label == "slam-front-right" || label == "slam-side-left" || label == "slam-side-right") {
-      const auto maybeCamCalib = getCameraCalib(label);
-      if (maybeCamCalib.has_value()) {
-        return maybeCamCalib.value().getT_Device_Camera();
-      } else {
-        XR_LOGE("Camera label {} not found in calibration. Please double check label.", label);
-        return {};
-      }
-    }
-    // Get calibrated extrinsics for imu
-    else if (label == "imu-left" || label == "imu-right") {
-      const auto maybeImuCalib = getImuCalib(label);
-      if (maybeImuCalib.has_value()) {
-        return maybeImuCalib.value().getT_Device_Imu();
-      } else {
-        XR_LOGE("Imu label {} not found in calibration. Please double check label.", label);
-        return {};
-      }
-    }
-    // For all other sensors, they are NOT calibrated
-    else {
-      XR_LOGE(
-          "Sensor {} is not calibrated by default. Please use ::getT_Device_SensorByLabel(label, true) to use its CAD extrinsics value.",
-          label);
-      return {};
-    } // end if label ==
-  } // end if getCadValue
+  }
+  if (const auto camera = cameraCalibs_.find(label); camera != cameraCalibs_.end()) {
+    return camera->second.getT_Device_Camera();
+  }
+  if (const auto imu = imuCalibs_.find(label); imu != imuCalibs_.end()) {
+    return imu->second.getT_Device_Imu();
+  }
+  XR_LOGE("No calibrated camera or IMU extrinsics found for sensor label {}.", label);
+  return std::nullopt;
 }
 
 std::optional<Sophus::SE3d> DeviceCalibration::getT_Cpf_Sensor(
@@ -331,6 +316,10 @@ std::optional<Sophus::SE3d> DeviceCalibration::getT_Cpf_Sensor(
       case CpfType::CadBased:
       case CpfType::Default:
         return deviceCadExtrinsics_.getT_Cpf_Sensor(label);
+      case CpfType::UserBased:
+        throw std::invalid_argument(
+            "getT_Cpf_Sensor: getCadValue=true requires the CAD CPF."
+            " Pass getCadValue=false to use CpfType::UserBased.");
       case CpfType::SvdBased:
         throw std::invalid_argument(
             "getT_Cpf_Sensor: getCadValue=true and CpfType::SvdBased name no single device"
