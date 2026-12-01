@@ -40,7 +40,7 @@ FetchContent_Declare(
 FetchContent_Declare(
   vrs
   GIT_REPOSITORY https://github.com/facebookresearch/vrs.git
-  GIT_TAG b38c59659f343ff46bcf1283ce0b55929c5cf71c # main Aug 24th, 2026.
+  GIT_TAG e0ed7433c8e5c7a5135b26b4eb9bd39247d1fcff # main Dec 1st, 2026.
 )
 # Override config for vrs
 option(UNIT_TESTS OFF)
