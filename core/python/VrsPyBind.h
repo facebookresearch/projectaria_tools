@@ -38,7 +38,10 @@ inline void declareVrsAudioToWav(py::module& m) {
         filteredReader.openFile();
         filteredReader.applyFilters({});
 
-        return vrs::utils::extractAudioTrack(filteredReader, wavFilePath);
+        const vrs::utils::CopyOptions copyOptions;
+        // TODO: consider checking the returned error code
+        vrs::utils::extractAudioTrack(filteredReader, wavFilePath, copyOptions);
+        return copyOptions.outResultText;
       },
       "Extract the audio stream of a VRS file into a WAV file");
 }
