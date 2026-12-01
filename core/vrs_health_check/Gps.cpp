@@ -70,7 +70,7 @@ bool Gps::setup(vrs::RecordFileReader& reader) {
 }
 
 GpsStats Gps::getGpsStats() {
-  std::lock_guard lock{mutex_};
+  std::scoped_lock lock{mutex_};
   return gpsStats_;
 }
 
@@ -119,7 +119,7 @@ bool Gps::getResult() {
 }
 
 void Gps::processData(const data_provider::GpsData& data) {
-  std::lock_guard lock{mutex_};
+  std::scoped_lock lock{mutex_};
   if (data.captureTimestampNs < 0 || data.latitude > kLatitudeMax || data.latitude < kLatitudeMin ||
       data.longitude > kLongitudeMax || data.longitude < kLongitudeMin ||
       data.altitude > kAltitudeMax || data.altitude < kAltitudeMin || data.utcTimeMs < kUtcMsMin) {
