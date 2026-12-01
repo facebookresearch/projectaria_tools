@@ -84,7 +84,7 @@ endif()
 FetchContent_Declare(
   vrs
   GIT_REPOSITORY https://github.com/facebookresearch/vrs.git
-  GIT_TAG 26fdab54501d3567f27f953c13b9c786e000b7ee # master Sept 3, 2025.
+  GIT_TAG e0ed7433c8e5c7a5135b26b4eb9bd39247d1fcff # main Dec 1st, 2026.
 )
 # Override config for vrs
 option(UNIT_TESTS OFF)
