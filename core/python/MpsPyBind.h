@@ -344,7 +344,7 @@ void exportMps(py::module& m) {
 
   m.def(
       "read_global_point_cloud",
-      [](const std::string& path, StreamCompressionMode& mode) -> GlobalPointCloud {
+      [](const std::string& path, StreamCompressionMode& /* mode */) -> GlobalPointCloud {
         auto warnings = pybind11::module::import("warnings");
         warnings.attr("warn")(
             "read_global_point_cloud(path, mode) is deprecated, use read_global_point_cloud(path) instead.");
@@ -392,7 +392,7 @@ void exportMps(py::module& m) {
 
   m.def(
       "read_point_observations",
-      [](const std::string& path, StreamCompressionMode& mode) -> PointObservations {
+      [](const std::string& path, StreamCompressionMode& /* mode */) -> PointObservations {
         auto warnings = pybind11::module::import("warnings");
         warnings.attr("warn")(
             "read_point_observations(path, mode) is deprecated, use read_point_observations(path) instead.");
