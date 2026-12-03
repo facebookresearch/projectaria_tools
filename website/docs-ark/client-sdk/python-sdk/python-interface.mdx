@@ -177,6 +177,8 @@ device.set_webrtc_streaming_config(webrtc_config)
 device.set_ntp_sync(True)
 ```
 
+**Default HTTP streaming certificates.** Call `device.set_streaming_config(...)` before `device.install_streaming_certs()` or `device.uninstall_streaming_certs()`. `device.install_streaming_certs(None)` has the same behavior as omitting the argument. Passing a `StreamingCertsPem` explicitly uses the supplied bundle instead.
+
 ---
 
 ### Per-Device Identity in Callbacks (Multi-Device)
