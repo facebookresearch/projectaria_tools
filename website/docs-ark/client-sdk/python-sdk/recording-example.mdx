@@ -52,6 +52,8 @@ print(info.name, info.size, info.metadata)
 
 ## Viewing what you recorded
 
+**`get_recording_frame(uuid, camera)` is a RAW8 preview, not a video decoder.** It reads a bounded region near the start of an on-device Oatmeal message recording and checks the first complete frame for the requested SLAM or eye-tracking camera. Frames that cross a read-window boundary can be skipped. If the first complete frame is `RAW8_LOSSY` or H.265, the SDK reports an unsupported format rather than scanning for a later RAW8 frame; `profile8` uses compressed SLAM and ET frames. A missing frame in that region also raises an error. Use a recording configured for uncompressed `RAW8`, such as an eye-tracking calibration recording, or download the VRS and decode its images with Project Aria Tools. This API does not decode downloaded VRS files or encrypted recordings.
+
 ```bash
 aria_rerun_viewer --vrs ~/Downloads/<recording_name>.vrs
 ```

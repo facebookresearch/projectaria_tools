@@ -67,6 +67,8 @@ The sensor objects are `projectaria_tools` types, not SDK-local ones, so anythin
 
 Two things about `FrontendOutput` that are easy to miss: `transform_odometry_bodyimu` is the pose, and `online_calib` carries the calibration the device estimated during this session — per-camera intrinsics and per-IMU biases, which drift from the factory values as the device warms up.
 
+Use `status` to decide whether a sample contains a pose. An `INVALID` sample can have an all-zero `frontend_session_uid`; do not use it as a tracking-session identifier. A change between nonzero IDs can indicate a real frontend reset.
+
 ## Worth knowing
 
 **Callbacks run on SDK receive threads, not your main thread.** Any state a callback shares with another callback or with the main thread needs a lock, including simple counter increments. Slow work inside a callback blocks delivery and shows up as dropped frames — see [Feeding the stream to a model](#feeding-the-stream-to-a-model) below.
