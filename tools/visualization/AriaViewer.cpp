@@ -17,6 +17,7 @@
 #include "AriaViewer.h"
 
 #include <pangolin/gl/glpixformat.h>
+#include "ImageToggleLabels.h"
 #include "PangolinColor.h"
 #include "PlottingHelper.h"
 #include "SensorDataSequence.h"
@@ -192,7 +193,14 @@ void AriaViewer::addImageToggle(std::shared_ptr<VrsDataProvider> dataProvider) {
         "camera-et-right"};
   }
 
-  for (const auto& camLabel : allCameraLabels) {
+  std::vector<std::string> fileCameraLabels;
+  for (const auto& streamId : ariaVisData_->imageStreamIds_) {
+    if (const auto label = dataProvider->getLabelFromStreamId(streamId)) {
+      fileCameraLabels.push_back(*label);
+    }
+  }
+
+  for (const auto& camLabel : getImageToggleLabels(allCameraLabels, fileCameraLabels)) {
     auto maybeStreamId = dataProvider->getStreamIdFromLabel(camLabel);
     if (!maybeStreamId.has_value()) {
       continue;
@@ -731,8 +739,11 @@ void AriaViewer::update3dView() {
   }
 
   /************* Step 2, plot Aria glass outline *************/
-  glLineWidth(1.0);
-  plotAriaGlassOutline(maybeDeviceCalib_.value(), T_World_Device_);
+  if (maybeDeviceCalib_.has_value() &&
+      maybeDeviceCalib_->getDeviceVersion() != DeviceVersion::NotValid) {
+    glLineWidth(1.0);
+    plotAriaGlassOutline(maybeDeviceCalib_.value(), T_World_Device_);
+  }
 
   /************** Step 3, plot eyegaze vector **********/
   if (maybeEyeGazeStreamId_.has_value() && (*showEyeGaze_) &&
@@ -753,7 +764,8 @@ void AriaViewer::update3dView() {
 
 void AriaViewer::updateImageVisibility() {
   for (const auto& [streamId, imageView] : streamIdToPixelFrame_) {
-    imageView->Show(*(showAllCamImgMap_.at(streamId)));
+    const auto toggle = showAllCamImgMap_.find(streamId);
+    imageView->Show(toggle == showAllCamImgMap_.end() || *(toggle->second));
   }
 }
 

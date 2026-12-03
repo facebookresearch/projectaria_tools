@@ -14,6 +14,7 @@
 
 add_library(aria_viewer_lib
     AriaViewer.cpp AriaViewer.h
+    ImageToggleLabels.h
     AriaVisualizationControlAndData.cpp AriaVisualizationControlAndData.h
      AriaPlayer.cpp AriaPlayer.h
      PangolinColor.cpp PangolinColor.h
