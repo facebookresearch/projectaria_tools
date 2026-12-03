@@ -60,7 +60,7 @@ target_link_libraries(deliver_queued_options PUBLIC error_handler substream_sele
 
 add_library(streamid_label_mapper STATIC StreamIdLabelMapper.cpp StreamIdLabelMapper.h)
 target_include_directories(streamid_label_mapper PUBLIC "../")
-target_link_libraries(streamid_label_mapper PUBLIC vrslib)
+target_link_libraries(streamid_label_mapper PUBLIC device_version vrslib PRIVATE nlohmann_json::nlohmann_json)
 
 add_library(file_metadata INTERFACE)
 target_sources(file_metadata INTERFACE VrsMetadata.h)
@@ -80,6 +80,7 @@ target_link_libraries(record_reader_interface PUBLIC
         device_version
         neural_band_time_mapper
         sensor_data
+        streamid_label_mapper
         nlohmann_json::nlohmann_json
 )
 

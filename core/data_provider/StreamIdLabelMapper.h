@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 
 #include <calibration/DeviceVersion.h>
 #include <vrs/MultiRecordFileReader.h>
@@ -53,5 +54,14 @@ class StreamIdLabelMapper {
 std::shared_ptr<StreamIdLabelMapper> getAriaStreamIdLabelMapper(
     const calibration::DeviceVersion& deviceVersion,
     std::shared_ptr<vrs::MultiRecordFileReader> reader = nullptr);
+
+/**
+ * @brief The Aria device version whose stream layout a recording uses, from its VRS file tags.
+ * A `device_type` that is not an Aria device uses the version its calibration names, which is
+ * NotValid for a device class that is not an Aria device. A file without a `device_type`, or
+ * without a calibration that names a device class, is read as Gen1.
+ */
+calibration::DeviceVersion getRecordingDeviceVersion(
+    const std::map<std::string, std::string>& fileTags);
 
 } // namespace projectaria::tools::data_provider

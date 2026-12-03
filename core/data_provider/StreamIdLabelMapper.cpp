@@ -18,6 +18,8 @@
 
 #include <stdexcept>
 
+#include <nlohmann/json.hpp>
+
 #include <logging/Checks.h>
 #define DEFAULT_LOG_CHANNEL "StreamIdLabelMapper"
 #include <logging/Log.h>
@@ -61,7 +63,7 @@ std::optional<vrs::StreamId> StreamIdLabelMapper::getStreamIdFromLabel(
 namespace {
 
 // Helper function to get a static streamId -> label mapping for Gen1
-std::shared_ptr<StreamIdLabelMapper> getAriaGen1StreamIdLabelMapper() {
+std::map<vrs::StreamId, std::string> getAriaGen1StreamIdToLabel() {
   const std::map<vrs::StreamId, std::string> kGen1StreamIdToLabel = {
       // streams below have calibration
       {vrs::StreamId::fromNumericName("1201-1"), "camera-slam-left"},
@@ -78,12 +80,12 @@ std::shared_ptr<StreamIdLabelMapper> getAriaGen1StreamIdLabelMapper() {
       {vrs::StreamId::fromNumericName("281-2"), "gps-app"},
       {vrs::StreamId::fromNumericName("282-1"), "wps"},
       {vrs::StreamId::fromNumericName("283-1"), "bluetooth"}};
-  return std::make_shared<StreamIdLabelMapper>(kGen1StreamIdToLabel);
+  return kGen1StreamIdToLabel;
 }
 
 // Helper function to get stream Id -> label mapping for Gen2, which is dynamically read from VRS
-std::shared_ptr<StreamIdLabelMapper> getAriaGen2StreamIdLabelMapper(
-    std::shared_ptr<vrs::MultiRecordFileReader> reader) {
+std::map<vrs::StreamId, std::string> getAriaGen2StreamIdToLabel(
+    const std::shared_ptr<vrs::MultiRecordFileReader>& reader) {
   // The following fields are static
   std::map<vrs::StreamId, std::string> streamIdToLabel = {
       // streams below have calibration
@@ -137,26 +139,80 @@ std::shared_ptr<StreamIdLabelMapper> getAriaGen2StreamIdLabelMapper(
   } else if (maybeVioHighFreqStreamIds.size() > 1) {
     throw std::runtime_error("More than one vio high frequency stream found in the VRS file.");
   }
-  return std::make_shared<StreamIdLabelMapper>(streamIdToLabel);
+  return streamIdToLabel;
+}
+
+// The device version that the calibration's device class names: NotValid for a class that is not
+// an Aria device, and std::nullopt when the file's calibration names no class.
+std::optional<calibration::DeviceVersion> getCalibrationDeviceVersion(
+    const std::map<std::string, std::string>& fileTags) {
+  const auto calibJson = fileTags.find("calib_json");
+  if (calibJson == fileTags.end()) {
+    return std::nullopt;
+  }
+  const auto json = nlohmann::json::parse(calibJson->second, nullptr, /*allow_exceptions=*/false);
+  if (!json.is_object() || !json.contains("DeviceClassInfo") ||
+      !json["DeviceClassInfo"].is_object()) {
+    return std::nullopt;
+  }
+  const auto& deviceClassInfo = json["DeviceClassInfo"];
+  const auto stringField = [&](const char* key) {
+    const auto field = deviceClassInfo.find(key);
+    return field != deviceClassInfo.end() && field->is_string() ? field->get<std::string>()
+                                                                : std::string{};
+  };
+  // Simulated recordings are read as Aria Gen1, as the calibration loader reads them.
+  if (stringField("BuildVersion") == "SimulatedDevice") {
+    return calibration::DeviceVersion::Gen1;
+  }
+  const auto deviceClass = stringField("DeviceClass");
+  if (deviceClass.empty()) {
+    return std::nullopt;
+  }
+  return calibration::fromDeviceClassName(deviceClass);
 }
 } // namespace
 
 std::shared_ptr<StreamIdLabelMapper> getAriaStreamIdLabelMapper(
     const calibration::DeviceVersion& deviceVersion,
     std::shared_ptr<vrs::MultiRecordFileReader> reader) {
+  std::map<vrs::StreamId, std::string> streamIdToLabel;
   if (deviceVersion == calibration::DeviceVersion::Gen1) {
-    return getAriaGen1StreamIdLabelMapper();
+    streamIdToLabel = getAriaGen1StreamIdToLabel();
   } else if (deviceVersion == calibration::DeviceVersion::Gen2) {
     if (!reader) {
       throw std::runtime_error("VRS reader needs to be provided for Gen2 StreamIdLabelMapper");
     }
 
-    return getAriaGen2StreamIdLabelMapper(reader);
+    streamIdToLabel = getAriaGen2StreamIdToLabel(reader);
   } else {
     fmt::print(
         "WARNING: Unsupported device version for label to stream id mapping: {}",
         getName(deviceVersion));
     return nullptr;
   }
+  return std::make_shared<StreamIdLabelMapper>(streamIdToLabel);
+}
+
+calibration::DeviceVersion getRecordingDeviceVersion(
+    const std::map<std::string, std::string>& fileTags) {
+  const auto deviceType = fileTags.find("device_type");
+  if (deviceType == fileTags.end() || deviceType->second.empty()) {
+    fmt::print(
+        "WARNING: The VRS file has no device_type tag. This may be a non-Aria recording. Setting this to Aria Gen1. \n");
+    return calibration::DeviceVersion::Gen1;
+  }
+  const auto deviceVersion = calibration::fromDeviceClassName(deviceType->second);
+  if (deviceVersion != calibration::DeviceVersion::NotValid) {
+    return deviceVersion;
+  }
+  const auto calibrationDeviceVersion = getCalibrationDeviceVersion(fileTags);
+  if (calibrationDeviceVersion) {
+    return *calibrationDeviceVersion;
+  }
+  fmt::print(
+      "WARNING: Invalid device version, vrs tag for device type is {}. This may be a non-Aria recording. Setting this to Aria Gen1. \n",
+      deviceType->second);
+  return calibration::DeviceVersion::Gen1;
 }
 } // namespace projectaria::tools::data_provider

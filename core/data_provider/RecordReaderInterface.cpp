@@ -19,6 +19,7 @@
 #include <sstream>
 
 #include <data_provider/ErrorHandler.h>
+#include <data_provider/StreamIdLabelMapper.h>
 #include <nlohmann/json.hpp>
 
 #define DEFAULT_LOG_CHANNEL "RecordReaderInterface"
@@ -206,9 +207,7 @@ RecordReaderInterface::RecordReaderInterface(
       readerMutex_(
           neuralBandTimeMapper != nullptr ? neuralBandTimeMapper->readerMutex()
                                           : std::make_shared<std::mutex>()) {
-  // Determine device version
-  const std::string deviceTypeString = reader_->getTag("device_type");
-  deviceVersion_ = calibration::fromDeviceClassName(deviceTypeString);
+  deviceVersion_ = getRecordingDeviceVersion(reader_->getTags());
 
   for (const auto& [streamId, _] : imagePlayers_) {
     streamIds_.insert(streamId);
@@ -347,9 +346,8 @@ std::optional<VrsMetadata> RecordReaderInterface::getMetadata() const {
       fillMetadataForGen2(metadata, metadataJson);
       break;
     case calibration::DeviceVersion::NotValid:
-      throw std::runtime_error(
-          fmt::format(
-              "Unsupported device version for loading metadata: {}", getName(deviceVersion_)));
+      // A device that is not an Aria device has none of the Aria metadata fields.
+      break;
   }
 
   // Time sync mode is computed once by the factory (which has direct access to

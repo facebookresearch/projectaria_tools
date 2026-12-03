@@ -53,6 +53,20 @@ add_test(NAME vrs_data_provider_factory_test WORKING_DIRECTORY ${CMAKE_RUNTIME_O
 target_compile_definitions(vrs_data_provider_factory_test
     PRIVATE -DTEST_FOLDER=${GEN1_TEST_DATA_PATH} -DTEST_FOLDER_GEN2=${GEN2_TEST_DATA_PATH})
 
+add_executable(vrs_data_provider_device_version_test VrsDataProviderDeviceVersionTest.cpp)
+target_link_libraries(vrs_data_provider_device_version_test
+    PUBLIC
+        vrs_data_provider
+        vrs_utils
+        nlohmann_json::nlohmann_json
+        GTest::Main
+)
+gtest_discover_tests(vrs_data_provider_device_version_test)
+add_test(NAME vrs_data_provider_device_version_test WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
+             COMMAND $<TARGET_FILE:vrs_data_provider_device_version_test>)
+target_compile_definitions(vrs_data_provider_device_version_test
+    PRIVATE -DTEST_FOLDER_GEN2=${GEN2_TEST_DATA_PATH})
+
 add_executable(vrs_data_provider_calibration_test VrsDataProviderCalibrationTest.cpp)
 target_link_libraries(vrs_data_provider_calibration_test
     PUBLIC

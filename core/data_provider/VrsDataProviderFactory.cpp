@@ -175,13 +175,12 @@ VrsDataProviderFactory::VrsDataProviderFactory(std::shared_ptr<vrs::MultiRecordF
 }
 
 void VrsDataProviderFactory::loadDeviceVersion() {
-  const std::string deviceTypeString = reader_->getTag("device_type");
-  deviceVersion_ = calibration::fromDeviceClassName(deviceTypeString);
+  deviceVersion_ = getRecordingDeviceVersion(reader_->getTags());
   if (deviceVersion_ == calibration::DeviceVersion::NotValid) {
-    fmt::print(
-        "WARNING: Invalid device version, vrs tag for device type is {}. This may be a non-Aria recording. Setting this to Aria Gen1. \n",
-        deviceTypeString);
-    deviceVersion_ = calibration::DeviceVersion::Gen1;
+    throw std::runtime_error(
+        fmt::format(
+            "Unsupported device type {}: its calibration names a device class that is not an Aria device",
+            reader_->getTag("device_type")));
   }
 }
 
