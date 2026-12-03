@@ -5,6 +5,34 @@ title: Changelog
 
 # Changelog
 
+## Version 2.4.1
+
+### New Features
+
+- `CameraModelType.FISHEYE_CUBIC_PLUS_RD4`: a fisheye camera model with two focal lengths, a skew term, a 6-term radial polynomial, 13 cubic terms and 2 rd4 terms (26 parameters). Calibration JSON reads and writes it as `FisheyeCubicPlusRd4<6>` and rejects a wrong parameter count
+- `CpfType.UserBased`: in C++, a `DeviceCalibration` can be constructed with a user-supplied CPF transform, which accessors report against when `UserBased` is requested. `Default` never selects it, and the Python constructor does not take the transform yet, so in Python requesting it raises `ValueError`
+- `DeviceCalibration.get_device_version_name()` returns the device class name read from the calibration JSON (`DeviceClassInfo.DeviceClass`), or an empty string if none was supplied, and non-Aria names are written back to it. A non-Aria name does not select Aria calibration defaults, CAD extrinsics or rescaling
+- The VRS and MPS viewers can run inside an application's own Rerun session. All options are opt-in; the CLIs behave as before:
+  - `AriaDataViewerConfig.manage_rerun_sinks=False` logs to the caller's active recording instead of creating a sink; `grpc_url` sets the address used with `connect_to_existing_viewer`; `blueprint_panel_overrides` replaces the default collapsed panels
+  - `log_vrs_to_rerun()` and `log_mps_to_rerun()` take `recording=` to log into a given `rr.RecordingStream`, and `on_first_data=`, called once after the first sample is logged
+  - `projectaria_tools.utils.rerun_helpers.recording_context()` makes a recording the thread-local one for a block without entering it, so a caller-owned `.rrd` sink is not finalized
+- C++: the Gen2 VRS data layouts declare every field the device writes, so a writer built on them produces today's Gen2 VRS. Readers of older files are unaffected
+
+### Behavior Changes
+
+- A Gen2 calibration whose build version has no CAD extrinsics table now loads with a warning instead of throwing, so such a VRS file opens. All sensor calibrations load; `get_transform_device_cpf()` returns identity for every `CpfType`, CAD lookups return `None`, and values reported in CPF (such as eye gaze) are in the device frame. Gen1 still throws
+- `aria_rerun_viewer`: a VRS file that cannot be opened raises `ValueError` naming the file, instead of printing "Failed to open" and returning
+- `viewer_mps`: a missing or empty trajectory or point cloud file is skipped with a warning, and a reader that raises is reported as `ValueError` naming the file. When the closed-loop trajectory has no samples, RGB camera poses fall back to the open-loop trajectory. `stop_event` is also checked around each file read
+
+### Bug Fixes
+
+- Gen2 RGB calibration rescaled from 4032x3024 to 2560x1920 uses the exact ratio (2560/4032); the focal length and principal point were 1.25e-4 high, about 0.16 px at the image edge
+- C++: the Gen2 battery status player reported level 0 and Discharging for every sample; it now reads the recorded level and charging status
+
+### Improvements
+
+- The MPS readers in `projectaria_tools.core.mps` release the GIL while they read and parse a file and while they build the result, so other Python threads keep running during a large read. Results are unchanged
+
 ## Version 2.4.0
 
 ### Platform Support
