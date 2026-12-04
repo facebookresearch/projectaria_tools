@@ -124,6 +124,8 @@ To receive connection notifications, register an observer with `device_client.se
 `DeviceClientConfig` carries client-wide settings only, such as `reconnection_attempts` and `enable_device_monitoring`. Assigning `config.device_serial` raises `AttributeError` — device selection goes through `DeviceTarget` on `connect()`.
 :::
 
+`DeviceClientConfig.tcp_connect_timeout_ms` sets a positive timeout in milliseconds for each TCP dial on an IP control route, including the serial-number probe and implicit reconnects. It does not bound discovery, DNS, TLS handshakes, RPC reads, or the whole `connect()` call. ADB-forwarded sockets and BLE are unchanged. Zero or a negative value raises `ValueError`. Apply a configuration with `tcp_connect_timeout_ms = None` to restore the native 60-second default for new sockets.
+
 ---
 
 ### Polling from Async Applications
