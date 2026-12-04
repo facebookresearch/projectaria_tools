@@ -13,6 +13,7 @@ This page tracks the version history and changes made to the Aria Gen2 ClientSDK
 
 - Configure HTTP streaming before installing or uninstalling default streaming certificates. Passing `None` to `install_streaming_certs()` is equivalent to omitting the argument.
 - `DeviceClientConfig.tcp_connect_timeout_ms` sets a positive timeout for each TCP dial on an IP control route; `None` keeps the existing default. It is not a deadline for the entire `connect()` call.
+- Offline VRS replay applies the requested time window to IMU batches using the first sample timestamp.
 
 ## Version 2.6.0
 
