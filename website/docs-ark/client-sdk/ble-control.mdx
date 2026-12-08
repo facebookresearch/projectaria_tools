@@ -228,6 +228,14 @@ aria_gen2 auth remove-ble-creds
 
 **A command hangs for ~35 seconds, then fails.** A BLE attempt against a device that is powered off or out of range. Stored pairings are not presence-checked, so the CLI cannot tell in advance. See [Automatic fallback to BLE](#automatic-fallback-to-ble).
 
+**Every BLE command fails at once, on a host whose Bluetooth works.** Check that the SDK loaded its BLE plugin:
+
+```bash
+python3 -c "import aria.sdk_gen2 as sdk_gen2; print(sdk_gen2.ble_backend_status())"
+```
+
+It prints the plugin it loaded and its path, or why it loaded none (`no BLE plugin found`, with the places it looked). The plugin ships in the wheel next to the SDK modules; reinstall the wheel if it is missing.
+
 **Recording or streaming fails over BLE.** Not supported — reconnect over USB or Wi-Fi for anything that moves sensor data.
 
 ## See also
