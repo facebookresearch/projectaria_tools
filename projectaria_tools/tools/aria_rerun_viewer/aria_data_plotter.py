@@ -1419,14 +1419,15 @@ class AriaDataViewer:
         )
         # Clear the canvas (only if eye_gaze_label exists for this device version)
         if self.sensor_labels.eye_gaze_label:
-            rr.log(
-                f"world/device/{self.sensor_labels.eye_gaze_label}",
-                rr.Clear.recursive(),
-            )
+            root = f"world/device/{self.sensor_labels.eye_gaze_label}"
+            rr.log(f"{root}/combined_gaze_direction", rr.Clear.flat())
+            rr.log(f"{root}/combined_eyegaze_origin", rr.Clear.flat())
+            rr.log(f"{root}/spatial_gaze_point", rr.Clear.flat())
 
             for label in self.sensor_labels.rgb_and_slam_labels:
                 rr.log(
-                    f"{label}/{self.sensor_labels.eye_gaze_label}", rr.Clear.recursive()
+                    f"{label}/{self.sensor_labels.eye_gaze_label}/gaze_point",
+                    rr.Clear.flat(),
                 )
 
         # get eye gaze data
@@ -1536,7 +1537,7 @@ class AriaDataViewer:
                 ),
             )
         else:
-            rr.log(f"{camera_label}/fixation", rr.Clear.recursive())
+            rr.log(f"{camera_label}/fixation/gaze_point", rr.Clear.flat())
 
     def plot_cropped_pov_image_data(self, image_data, image_record) -> None:
         """Plot cropped POV image for non-fixation crop sources (e.g. HandObject/HOI)."""
@@ -1675,10 +1676,10 @@ class AriaDataViewer:
 
         # Clear the canvas (only if hand_tracking_label exists for this device version)
         if self.sensor_labels.hand_tracking_label:
-            rr.log(
-                f"world/device/{self.sensor_labels.hand_tracking_label}",
-                rr.Clear.recursive(),
-            )
+            root = f"world/device/{self.sensor_labels.hand_tracking_label}"
+            for hand_label in ["left", "right"]:
+                rr.log(f"{root}/{hand_label}/landmarks", rr.Clear.flat())
+                rr.log(f"{root}/{hand_label}/hand_skeleton", rr.Clear.flat())
 
         # Plot both hands
         if hand_pose_data.left_hand is not None:
@@ -1695,10 +1696,10 @@ class AriaDataViewer:
     def clear_hand_pose_data_2d(self, camera_label: str):
         if self.sensor_labels.hand_tracking_label:
             # Clear the canvas first
-            rr.log(
-                f"{camera_label}/{self.sensor_labels.hand_tracking_label}",
-                rr.Clear.recursive(),
-            )
+            root = f"{camera_label}/{self.sensor_labels.hand_tracking_label}"
+            for hand_label in ["left", "right"]:
+                rr.log(f"{root}/{hand_label}/landmarks", rr.Clear.flat())
+                rr.log(f"{root}/{hand_label}/skeleton", rr.Clear.flat())
 
     def plot_hand_pose_data_2d(self, hand_pose_data, camera_label: str):
         """
