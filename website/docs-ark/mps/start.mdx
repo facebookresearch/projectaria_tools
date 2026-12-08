@@ -58,23 +58,25 @@ Project Aria MPS CLI is only available if you install the pip installation versi
 The Project Aria MPS pypi package automatically installs these packages:
 
 - [projectaria-tools](/research-tools/projectariatools/installation#installing)
-- [projectaria-vrs-health-check](/ark/vrs_health_check/installation#installing-vrs-health-check)
+- [projectaria-vrs-health-check](/ark/vrs_health_check/installation#installing-vrs-health-check) — MPS CLI 1.5.1 requires the 1.4 series
 - [projectaria-login](/ark/projectaria-login/installation) — handles authentication and secure [token storage](/ark/projectaria-login/token-storage)
 
 It also pulls in the shared `projectaria-commons` helper package (configuration, HTTP, and GraphQL utilities).
 :::
 
 ## Supported Platforms
+The table applies to MPS CLI 1.5.1. MPS CLI 1.5.0 supports Python 3.10 through 3.12 and runs on Apple silicon with **macOS 14 (Sonoma) or newer**. If you use macOS 14, install that version with `python3 -m pip install "projectaria-mps==1.5.0"` in your Python 3.10–3.12 environment.
+
 | OS / Platform                 | OS / Distro Details                                                | Aria Gen2 Support | Supported Python Versions |
 | :---------------------------- | :----------------------------------------------------------------- | :----------------------------------------- | :------------------------ |
 | Linux (x64)                   | Ubuntu **22.04 LTS (jammy)** / **24.04 LTS (Noble Numbat)**, and recent Fedora releases. Requires **glibc 2.17 or newer** (**2.28 or newer** for Python 3.13 and 3.14) | ✅ Supported                              | 3.10 – 3.14               |
 | Linux (ARM64 / aarch64)       | —                                                                     | ❌ Not supported — VRS Health Check has no ARM64 wheel | —              |
-| macOS (Apple Silicon / ARM64) | macOS **14+ (Sonoma or newer)** on M1/M2/M3/M4                        | ✅ Supported                              | 3.10 – 3.14              |
+| macOS (Apple Silicon / ARM64) | macOS **15+ (Sequoia or newer)** on M1/M2/M3/M4                        | ✅ Supported                              | 3.10 – 3.14              |
 | macOS (Intel / x64)           | —                                                                     | ❌ Not supported                          | —               |
 | Windows (x64)                 | —                                                                     | 🚧 Planned                               | —              |
 
 :::note Older Linux distributions
-`projectaria-mps` is pure Python; the glibc floor comes from `projectaria-tools` and `projectaria-vrs-health-check`, both `manylinux_2_17`. Distributions as old as Ubuntu 20.04 LTS should therefore install, but only 22.04 and 24.04 are tested — older releases are untested rather than known-good.
+`projectaria-mps` is pure Python; the glibc requirement comes from its native dependencies. VRS Health Check wheels require glibc 2.17 or newer on Python 3.10 through 3.12 and glibc 2.28 or newer on Python 3.13 and 3.14. Older distributions such as Ubuntu 20.04 LTS are not tested.
 :::
 
 ## Download the MPS CLI sample dataset
