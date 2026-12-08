@@ -16,6 +16,8 @@
 
 #include <calibration/loader/AriaCalibRescaleAndCrop.h>
 
+#include <fmt/format.h>
+
 #include <logging/Checks.h>
 #define DEFAULT_LOG_CHANNEL "AriaCalibRescaleAndCrop"
 #include <logging/Log.h>

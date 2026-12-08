@@ -18,6 +18,8 @@
 
 #include <calibration/DeviceCadExtrinsics.h>
 
+#include <fmt/format.h>
+
 #include <logging/Checks.h>
 #define DEFAULT_LOG_CHANNEL "DeviceCadExtrinsics"
 #include <logging/Log.h>

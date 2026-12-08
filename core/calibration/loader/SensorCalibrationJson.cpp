@@ -18,6 +18,8 @@
 
 #include <calibration/SensorCalibration.h>
 
+#include <fmt/format.h>
+
 #include <logging/Checks.h>
 #define DEFAULT_LOG_CHANNEL "SensorCalibrationJson"
 #include <logging/Log.h>
