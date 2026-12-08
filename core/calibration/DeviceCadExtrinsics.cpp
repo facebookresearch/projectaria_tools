@@ -25,6 +25,8 @@
 
 #include <calibration/ConfigFileLoader.h>
 
+#include <fmt/format.h>
+
 #include <logging/Checks.h>
 #define DEFAULT_LOG_CHANNEL "DeviceCadExtrinsics"
 #include <logging/Log.h>
