@@ -29,6 +29,11 @@ import rerun as rr
 from projectaria_tools.tools.viewer_mps.rerun_viewer_mps import log_mps_to_rerun
 from projectaria_tools.tools.viewer_mps.viewer_mps import main
 
+try:
+    from rerun.chunk import RrdReader
+except ImportError:  # rerun-sdk < 0.38, which Python 3.10 still gets
+    from rerun.experimental import RrdReader
+
 
 class LogMpsToRerunTest(unittest.TestCase):
     """`log_mps_to_rerun` against a real `rr.RecordingStream`, native readers patched."""
@@ -51,7 +56,7 @@ class LogMpsToRerunTest(unittest.TestCase):
     @staticmethod
     def _rrd_entity_paths(rrd_path: str) -> set[str]:
         """Entity paths in the `.rrd` file at `rrd_path`."""
-        chunk_store = rr.experimental.RrdReader(rrd_path).stream().collect()
+        chunk_store = RrdReader(rrd_path).stream().collect()
         return set(chunk_store.schema().entity_paths())
 
     @staticmethod
