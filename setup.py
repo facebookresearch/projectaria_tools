@@ -184,7 +184,9 @@ def main():
             "pillow",
             "plotly",
             "requests",
-            "rerun-sdk[notebook]==0.33.0",
+            # rerun-sdk 0.40 and newer need Python 3.11
+            "rerun-sdk[notebook]==0.33.0; python_version < '3.11'",
+            "rerun-sdk[notebook]==0.45.0; python_version >= '3.11'",
             "scipy",
             "tqdm",
         ],
