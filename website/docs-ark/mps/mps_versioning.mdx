@@ -29,6 +29,12 @@ Description: Project Aria's [Multi-Sequence Trajectory (MST) service](/technical
 
 Description: Project Aria's [MPS Hand Tracking service](/technical-specs/mps/data_formats/hand_tracking/hand_tracking_outputs) provides the coordinates of 21 hand landmark positions, and the full 6DoF transform from the hand frame (origin at wrist position) to the device frame.
 
+### Eye Gaze Service
+
+**Current version: 2.0.0** (Aria Gen2)
+
+Description: Project Aria's [MPS Eye Gaze service](/technical-specs/mps/data_formats/eye_gaze/eye_gaze_outputs) estimates the wearer's gaze direction. When the request includes a calibration recording, it also provides personalized gaze. Version 2.0.0 adds per-eye validity, uses projective gaze angles and writes calibration parameters in schema 2.0. Reading its results requires Project Aria Tools 2.4.0 or later.
+
 
 ### Summary
 This versioning system ensures that each MPS service is consistently updated and maintained, providing reliable and efficient performance for Project Aria glasses.

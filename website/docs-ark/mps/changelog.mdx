@@ -11,6 +11,15 @@ title: Changelog
 
 
 ---
+## Eye Gaze 2.0.0 for Aria Gen2 (service update, December 7, 2026)
+- MPS now processes Aria Gen2 Eye Gaze requests with Eye Gaze 2.0.0. No MPS CLI update is needed. Reading the results needs Project Aria Tools 2.4.0 or later, because earlier versions read no rows from the new CSVs. See [Eye Gaze outputs](/technical-specs/mps/data_formats/eye_gaze/eye_gaze_outputs#aria-gen2-eye-gaze-versions) for the macOS 14 workaround
+- The eye gaze CSVs add `left_eye_valid_score`, `right_eye_valid_score`, `left_eye_valid` and `right_eye_valid` after the existing 13 columns
+- Yaw and pitch use the projective convention, pitch = atan2(y, z), with no pitch offset. Eye Gaze 1.0.0 pitch is not directly comparable
+- `calibration_params.json` moves to schema 2.0, a linear model with a scale and a bias for each eye and angle
+- A calibration is applied only when at least 10 eye tracking samples in the calibration recording match calibration targets. Otherwise the request returns general gaze only, and `summary.json` has `calibrated: false`
+
+
+---
 ## Version 1.5.0
 - Get help from the MPS CLI: press `R`, or **Get help** on the banner that appears when a recording fails processing, to send a debug report (logs and machine details) to Meta
 - Optionally share the failed recordings with a report. MPS processes them again and Meta keeps a decrypted copy if they fail again; a failed or interrupted share is retried on later runs under the same account, 3 tries in all within 30 days

@@ -20,6 +20,41 @@ Request Eye Gaze with the [MPS CLI](/technical-specs/mps/mps_cli_guide). The dow
 
 Within each device generation, `general_eye_gaze.csv` and `personalized_eye_gaze.csv` use the same schema.
 
+## Aria Gen2 Eye Gaze versions
+
+MPS has processed Aria Gen2 Eye Gaze requests with Eye Gaze 2.0.0 since December 7, 2026. Results from earlier requests were produced by Eye Gaze 1.0.0. The `eye_gaze_version` field in `summary.json` says which version produced a result.
+
+Eye Gaze 2.0.0 changes the output in three ways:
+
+- The CSVs add four [validity columns](#eye-validity).
+- Yaw and pitch use the [projective convention](#gaze-angles), with no pitch offset.
+- `calibration_params.json` uses [schema 2.0](#calibration_paramsjson).
+
+:::caution Project Aria Tools 2.4.0 or later is required for Eye Gaze 2.0.0
+Project Aria Tools 2.3.0 and earlier cannot parse the Eye Gaze 2.0.0 CSVs: `mps.read_eyegaze()` logs `Extra column "left_eye_valid_score"` and returns no rows. Upgrade with `pip install --upgrade projectaria-tools`.
+
+On macOS 14, `pip` installs 2.3.0, because the 2.4.0 macOS wheels require macOS 15. Upgrade to macOS 15 or use Linux. If you have to stay on macOS 14 and 2.3.0, drop the four validity columns from both CSVs before loading them. Run this in the `eye_gaze` folder:
+
+```python
+import csv
+import os
+
+for name in ("general_eye_gaze", "personalized_eye_gaze"):
+    if not os.path.exists(f"{name}.csv"):
+        continue  # personalized_eye_gaze.csv exists only for calibrated results
+    with open(f"{name}.csv") as src, open(
+        f"{name}_13_columns.csv", "w", newline=""
+    ) as dst:
+        writer = csv.writer(dst)
+        for row in csv.reader(src):
+            writer.writerow(row[:13])
+```
+
+Then load the trimmed copies, for example `mps.read_eyegaze("general_eye_gaze_13_columns.csv")`; the script does not modify the original files.
+
+The gaze angles are unchanged, but the validity flags are lost. Project Aria Tools 2.3.0 also places the derived spatial gaze point less accurately away from the center of view; 2.4.0 fixed this.
+:::
+
 ## Aria Gen2 CSV schema
 
 All gaze angles are in radians in CPF. Eye origins are translations from the CPF origin in meters.
@@ -44,7 +79,7 @@ All gaze angles are in radians in CPF. Eye origins are translations from the CPF
 | `left_eye_valid` | int | `1` if the left eye is valid at the model's default threshold, otherwise `0`. |
 | `right_eye_valid` | int | `1` if the right eye is valid at the model's default threshold, otherwise `0`. |
 
-The four validity columns are present in files from Eye Gaze versions that produce them. The cells are empty when the model has no validity output. Gaze angles are written for every row, including rows where an eye is invalid.
+Eye Gaze 2.0.0 writes all 17 columns. Eye Gaze 1.0.0 files have only the first 13, without the four validity columns. The validity cells are empty when the model has no validity output. Gaze angles are written for every row, including rows where an eye is invalid.
 
 The Gen2 CSV does not store a depth or 3D gaze point. When Project Aria Tools loads the file, it derives `combined_gaze_origin_in_cpf`, `spatial_gaze_point_in_cpf`, and `depth` from the two eye rays. When the rays do not converge within 6 m (nearly parallel, diverging, or missing each other by more than 3 cm), the point is placed 100 m along the gaze direction, as in the on-device eye tracking, and the depth is then 100. Check `spatial_gaze_point_valid` before using the derived point or depth.
 
@@ -64,6 +99,40 @@ valid_gazes = [g for g in eye_gazes if g.combined_gaze_valid]
 ```
 
 `apply_valid_score_threshold()` also accepts a single `EyeGaze` and Gen2 on-device eye gaze read from a VRS file. It returns new objects and raises `ValueError` for a threshold outside [0, 1].
+
+### Gaze angles
+
+In Eye Gaze 2.0.0, yaw and pitch are projective angles of the gaze direction (x, y, z) in CPF: yaw = atan2(x, z) and pitch = atan2(y, z). The direction is the normalized vector (tan(yaw), tan(pitch), 1).
+
+Eye Gaze 1.0.0 computed pitch as asin(y) and added a fixed -10° offset to the pitch of both eyes. Eye Gaze 2.0.0 does neither, so the two versions report different pitch values for the same gaze. Do not mix results from the two versions; check `eye_gaze_version` in `summary.json`.
+
+## Aria Gen2 calibration
+
+When a request includes an eye gaze calibration recording (`--calib` in the [MPS CLI](/technical-specs/mps/mps_cli_guide)), MPS fits a calibration from that recording. It applies the calibration to the general gaze to produce `personalized_eye_gaze.csv`.
+
+Eye Gaze 2.0.0 fits a calibration only when at least 10 eye tracking samples in the calibration recording can be matched to calibration targets. Eye Gaze 1.0.0 accepted fewer. When the fit is not possible, the request still succeeds with general gaze only:
+
+- `personalized_eye_gaze.csv` and `calibration_params.json` are not produced.
+- `summary.json` has `calibrated: false` and `calibration: null`.
+
+To get personalized gaze, record a new calibration and submit the request again.
+
+### `calibration_params.json`
+
+Eye Gaze 2.0.0 writes schema version 2.0, a linear model with a scale and a bias for each eye and angle. Eye Gaze 1.0.0 wrote schema version 1.0 (`model: "conjugate"`) with different parameters. Check `schema_version` before reading the parameters.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `schema_version` | string | `"2.0"`. |
+| `model` | string | `"linear"`. |
+| `left_yaw_params`, `left_pitch_params`, `right_yaw_params`, `right_pitch_params` | array of 2 floats | `[scale, bias]` for that eye and angle. The calibrated angle is scale × general angle + bias, in radians. |
+| `ipd_meters` | float | Interpupillary distance, in meters. |
+| `fit_metadata` | object | `num_total_samples` (calibration samples available to the fit), `num_inliers` (samples the fit kept), `ransac_sigma_deg` (inlier threshold, in degrees) and `model_version` (`"2.0.0"`). |
+| `calibration_version` | string | Version of the calibration that produced the file, `"2.0.0"`. |
+| `calibration_recording_file` | string | File name of the calibration recording. |
+| `device_serial` | string | Serial number of the glasses that recorded the calibration. Present only when known. |
+
+The same object is embedded as `calibration` in `summary.json`. Ignore fields that are not listed here.
 
 ## Aria Gen1 CSV schema
 
