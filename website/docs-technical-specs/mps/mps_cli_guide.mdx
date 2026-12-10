@@ -53,7 +53,7 @@ The MPS CLI enables you to upload VRS files from your computer to the Meta serve
 :::tip If you get an error code
 The server re-attempts processing multiple times before it stops and provides an error message
 * Check [Error Codes](/ark/support/mps#error-codes) to see what the error was. In the MPS CLI, you can click (Cmd + click on Mac, Ctrl + click on Linux) on the error code to reach the troubleshooting page.
-* We encourage you to send a bug report with log files to [Aria User Support](/ark/support) if it is not an error code 1xx. By default, logs are stored in /tmp/logs/projectaria/mps/.
+* We encourage you to [send a debug report](/ark/support/mps#report-a-problem-from-the-mps-cli) if it is not an error code 1xx: press `r` in the MPS CLI, or select **Get help** on the banner. The report includes your log files, which are stored in /tmp/logs/projectaria/mps/ by default.
 :::
 
 8. Once the processing is complete, and the tool is open, outputs are automatically downloaded (Downloading stage).
@@ -391,6 +391,15 @@ Instead of the MPS CLI UI, you’ll see the raw outputs and processes in the com
 :::note
 With `--no-ui`, pass `--username` (and `--password` for legacy accounts) to log in, or rely on a cached session from a previous login. Managed (MMA) accounts approve the login via the code and link printed to the terminal — no password is required.
 :::
+
+
+#### Send a debug report when a run fails
+
+For unattended runs, where nobody is present to answer the prompt: if the run fails or is interrupted after you log in, send a debug report to Meta without asking. A failed login sends no report. Can only be used with `--no-ui`. Without it, a `--no-ui` run asks before sending, or keeps the report on your computer when there is no terminal to ask on. See [Report a problem from the MPS CLI](/ark/support/mps#report-a-problem-from-the-mps-cli) for what a report includes.
+
+```
+--report-on-failure
+```
 
 ### Single Recording mode
 

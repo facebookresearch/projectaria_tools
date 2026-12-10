@@ -132,7 +132,20 @@ Migration of the pre-2024 unencrypted `~/.projectaria/auth_token` file is no lon
 
 **Fix:** Delete it manually and log in again: `rm ~/.projectaria/auth_token && projectaria_login login --username ...`
 
+## Debug Report Not Sent
+
+> Not logged in to Project Aria, or the saved login could not be unlocked.
+
+Debug reports from `aria_gen2 report` and `aria-debug-report` are sent under your Project Aria login. When there is no usable login, the report about your computer is kept on it instead of being sent. With `aria_gen2 report`, your glasses still upload their own report over their Wi-Fi.
+
+**Fix:** Log in again with `projectaria_login login --username ...` (or `aria_gen2 user login --username ...`), then send the kept report. This sends every report kept on this computer:
+
+```bash
+aria-debug-report drain
+```
+
 ## Getting Help
 
+* Report a problem to the Aria team: [Report a Problem with Debug Sharing](/ark/support#report-a-problem-with-debug-sharing)
 * Aria Studio auth troubleshooting: [Aria Studio Support](/ark/support/aria_studio#authentication)
 * MPS CLI support: [MPS Support](/ark/support/mps)

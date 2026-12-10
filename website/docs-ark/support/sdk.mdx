@@ -42,6 +42,9 @@ Find quick answers to common questions. Click on any question to jump to the det
 - [How do I update the ClientSDK?](#cannot-update-clientsdk)
 - [How do I fix GLIBCXX errors on Linux?](#glibcxx-error-on-ubuntu-22-linux)
 
+### Getting Help
+- [How do I report a problem to the Aria team?](#report-a-problem-with-aria_gen2-report)
+
 ---
 
 ## First Steps: Update to Latest Versions
@@ -95,6 +98,10 @@ aria_gen2 auth check
 # Verify system configuration
 aria_doctor
 ```
+
+:::tip Problem continues?
+Report it to the Aria team with [`aria_gen2 report`](#report-a-problem-with-aria_gen2-report). It sends what support needs from your computer and your glasses in one step.
+:::
 
 ---
 
@@ -658,11 +665,32 @@ This issue is specific to Ubuntu 22.04 and earlier versions. Ubuntu 24 and later
 
 ## Getting Additional Help
 
-If you've tried the solutions above and still experience issues:
+If you've tried the solutions above and still experience issues, report the problem to the Aria team.
+
+### Report a Problem with `aria_gen2 report`
+
+From Client SDK 2.6.0, one command sends the Aria team what support needs: a bug report captured by your glasses and a report about this computer, filed under the same debug session id so support sees them as one issue. Run it while the problem is happening, or right after.
+
+Before you run it:
+
+* Connect your glasses over USB and make sure they are [authenticated](/ark/client-sdk/authentication).
+* Log in to your Project Aria account: `aria_gen2 user login --username <you>`.
+* Keep the glasses on Wi-Fi. They upload their own report.
+
+```bash
+aria_gen2 report --description "streaming drops after 30s"
+```
+
+The command lists exactly what it will send and asks before collecting anything. Your glasses then upload their report themselves, over their own Wi-Fi; the command warns you if they have no usable Wi-Fi address. When the report about your computer is sent, the command prints its report number and a debug session id. The report number covers only the report about your computer. Quote the debug session id when you contact support: support uses it to find both reports.
+
+* **Glasses not reachable?** The report about this computer is filed on its own, and the command tells you what to fix.
+* **Not logged in, or offline?** Your glasses still upload their report, but the report about this computer is kept in `~/.projectaria/debug-reports`. Once you are logged in and online, send it with `aria-debug-report drain`, which sends every report kept on this computer.
+
+For every option and the full list of what is sent, see [`aria_gen2 report`](/ark/client-sdk/cli-reference#aria_gen2-report).
 
 ### Gather Diagnostic Information
 
-Before seeking help, gather this information:
+If you cannot use `aria_gen2 report`, gather this information before contacting support:
 
 ```bash
 # Device information
@@ -691,6 +719,7 @@ sudo apt install net-tools
 
 ### Contact Support
 
+* If you sent a report with `aria_gen2 report`, include its debug session id
 * Include diagnostic information when reporting issues
 * Describe steps to reproduce the problem
 * Include diagnostics.log

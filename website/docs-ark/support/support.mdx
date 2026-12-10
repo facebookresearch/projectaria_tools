@@ -9,6 +9,24 @@ import ThemedImage from '@theme/ThemedImage';
 
 We're here to help! Whether you're encountering technical issues, have questions about using Aria Gen 2, or want to provide feedback, this page outlines the support channels available to you.
 
+## Report a Problem with Debug Sharing
+
+:::tip Start here
+The fastest way to get help is to report the problem from the tool you were using, as soon as it happens. This is called debug sharing: the tool collects what the Aria team needs to investigate, such as its logs, the versions you run, and details about your computer and glasses, and files it with the team in one step. You don't have to find log files or describe your setup.
+:::
+
+| You were using | How to report | Details |
+|---|---|---|
+| Companion App, or the glasses themselves | Shake your phone with the app open, then confirm the prompt (Rage Shake) | [Companion App Rage Shake](/ark/support/rageshake) |
+| Client SDK | Run `aria_gen2 report --description "what went wrong"` | [Report a problem from the Client SDK](/ark/support/sdk#report-a-problem-with-aria_gen2-report) |
+| MPS CLI | Press `r`, or select **Get help** on the banner that appears when a recording fails | [Report a problem from the MPS CLI](/ark/support/mps#report-a-problem-from-the-mps-cli) |
+| Aria Studio | Select **Feedback** in the sidebar | [Submit feedback](/ark/support/aria_studio#submit-feedback) |
+
+- **Nothing is sent unless you choose to send it.** The Client SDK and the MPS CLI list what a report includes before you confirm, and cancelling sends nothing.
+- **Your recordings are not sent.** A report never includes the content of your recordings. Some tools can also share recordings that failed MPS processing, but only if you choose to, as a separate option.
+- **Follow up with the report's id.** If the problem is urgent or blocking, also email [AriaOps@meta.com](mailto:AriaOps@meta.com) or ask on Discord, and include the id the tool showed you (for Rage Shake, the time you sent it).
+- **Offline or logged out?** The Client SDK and the MPS CLI keep the report on your computer and tell you how to send it later. The MPS CLI sends a report you asked to send the next time it starts and you log in. `aria-debug-report drain` sends every report kept on this computer, including any that a `--no-ui` run kept without asking you.
+
 ## Support Channels
 
 ### For Academic Partners
@@ -124,7 +142,7 @@ Common setup issues to check:
 To help us resolve your issue quickly, please provide:
 
 ### Essential Information
-1. **[Rage shake](/ark/support/rageshake) when issue just happens**
+1. **A debug report sent from the tool you were using, right when the issue happened**, and the id the tool showed you. See [Report a Problem with Debug Sharing](#report-a-problem-with-debug-sharing).
 
 2. **Clear description of the issue**
    - What you were trying to do

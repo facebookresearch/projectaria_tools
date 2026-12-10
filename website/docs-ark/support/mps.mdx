@@ -4,11 +4,12 @@ title: MPS Troubleshooting
 ---
 ## Overview
 
-This page provides troubleshooting support for issues relating to Project Aria's [Machine Perception Services (MPS)](/ark/mps). If you can't find a solution for your problem on this page, go to the [Support page](/ark/support) for how to contact our team.
+This page provides troubleshooting support for issues relating to Project Aria's [Machine Perception Services (MPS)](/ark/mps). If you can't find a solution for your problem on this page, [send a debug report from the MPS CLI](#report-a-problem-from-the-mps-cli), or go to the [Support page](/ark/support) for how to contact our team.
 
 This page covers:
 
 * General MPS questions
+* Reporting a problem from the MPS CLI
 * MPS CLI specific troubleshooting and error codes
 
 ## General MPS questions
@@ -18,9 +19,36 @@ This page covers:
 The [MPS Data Formats section](/technical-specs/mps/data_formats/slam/data_formats) of the wiki provides more information about each MPS output and links to visualizers you can use with this data.
 
 ## MPS CLI specific issues
-### How do I request support?
 
-When requesting [support](/ark/support), please include:
+### Report a problem from the MPS CLI
+
+From version 1.5.0, the MPS CLI sends the Aria team a debug report with the logs and details support needs, so you don't have to find log files or take screenshots.
+
+**In the MPS CLI UI:**
+
+1. Press `r` (**Get help**), or select **Get help** on the banner that appears when a recording fails for a reason you cannot fix.
+2. Describe what went wrong. The dialog lists what the report uploads and the recordings in this run. If recordings failed, you can also choose to [share them](#share-the-recordings-that-failed).
+3. Select **Send report**. The CLI shows the id of your report: quote it if you follow up with [support](/ark/support).
+
+You need to be logged in to send a report. If a report you asked to send cannot be sent, the CLI keeps it and sends it the next time you start the MPS CLI and log in.
+
+**With `--no-ui`:** once you are logged in, when a recording fails for a reason you cannot fix, the CLI crashes, or you stop it with `Ctrl+C`, the CLI collects a report and asks whether to send it to Meta. If there is no terminal to ask on, for example in a script, it keeps the report on your computer without sending it and prints where. `aria-debug-report drain` sends it, along with every other report kept on this computer. For unattended runs, pass [`--report-on-failure`](/technical-specs/mps/mps_cli_guide#send-a-debug-report-when-a-run-fails) to send the report without asking.
+
+**A report includes:**
+
+* your MPS CLI logs, including previous runs. They record the file paths of the recordings you processed, which usually include your username
+* your `mps.ini` and `projectaria.ini`, if you have them
+* the tool and Python versions, and your computer's OS, CPU and disk, with a listing of your `~/.projectaria` folder: names, kinds and sizes only, never the contents
+* for each recording in the run: its file name, recording id and file hash, the glasses generation that produced it, and how each feature ended, with its MPS request id
+* the VRS health check of each recording: stream and timing statistics about the file, not its contents
+
+#### Share the recordings that failed
+
+A report never includes your recordings. If recordings failed processing after they were uploaded, the report dialog, or with `--no-ui` the prompt, also offers to share them. MPS then processes them again, and if they fail again, Meta keeps a decrypted copy of each to investigate. A Multi-SLAM request is shared as a whole group. A share that fails or is interrupted is retried after later runs of the MPS CLI under the same account, 3 tries in all within 30 days.
+
+### Contact support without a report
+
+If you cannot send a report, for example with an MPS CLI older than 1.5.0, include the following when you contact [support](/ark/support):
 
 * Log file
     * MPS CLI logs
@@ -78,4 +106,4 @@ Some users have reported that the MPS CLI UI has display issues in Terminal. Usi
 | 120 | The downloaded MPS result failed validation before it could be unzipped. The server returned an empty, placeholder, or truncated result for a request it had previously reported as succeeded (for example a 1-byte file). Resubmit the request with the `--force` flag to reprocess the recording from scratch and regenerate a fresh result. |
 | 121 | The eye gaze calibration recording supplied with `--calib` could not be hashed, encrypted, or uploaded. This aborts the combined request, so every pending feature reports error 121. Use `--force` to retry. |
 | 122 | An Aria Gen 2 recording requested for Eye Gaze has no eye tracking camera stream. Other eligible MPS services requested in the same run are still submitted. |
-| All other error codes | Server side failure. Reach out to support with the error code and log file. |
+| All other error codes | Server side failure. [Send a debug report](#report-a-problem-from-the-mps-cli) (press `r`), or reach out to support with the error code and log file. |
