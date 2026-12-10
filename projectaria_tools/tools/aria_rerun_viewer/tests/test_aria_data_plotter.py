@@ -124,7 +124,7 @@ class PlotNeuralBandBatchTest(unittest.TestCase):
         for tc_call in self.mock_time_column.call_args_list:
             self.assertEqual(tc_call.args[0], "device_time")
             np.testing.assert_array_almost_equal(
-                tc_call.kwargs["timestamp"], [1.0, 2.0, 3.0]
+                tc_call.kwargs["duration"], [1.0, 2.0, 3.0]
             )
         # Raw ADC counts are published as-is per channel; no baseline subtraction.
         np.testing.assert_array_almost_equal(
@@ -157,9 +157,7 @@ class PlotNeuralBandBatchTest(unittest.TestCase):
         self.assertEqual(self.mock_time_column.call_count, 3)
         for tc_call in self.mock_time_column.call_args_list:
             self.assertEqual(tc_call.args[0], "device_time")
-            np.testing.assert_array_almost_equal(
-                tc_call.kwargs["timestamp"], [1.0, 2.5]
-            )
+            np.testing.assert_array_almost_equal(tc_call.kwargs["duration"], [1.0, 2.5])
         np.testing.assert_array_almost_equal(
             self.mock_scalars.columns.call_args_list[0].kwargs["scalars"], [1.0, 4.0]
         )
@@ -191,9 +189,7 @@ class PlotNeuralBandBatchTest(unittest.TestCase):
         self.assertEqual(self.mock_time_column.call_count, 3)
         for tc_call in self.mock_time_column.call_args_list:
             self.assertEqual(tc_call.args[0], "device_time")
-            np.testing.assert_array_almost_equal(
-                tc_call.kwargs["timestamp"], [0.5, 1.5]
-            )
+            np.testing.assert_array_almost_equal(tc_call.kwargs["duration"], [0.5, 1.5])
         np.testing.assert_array_almost_equal(
             self.mock_scalars.columns.call_args_list[0].kwargs["scalars"], [0.1, 0.4]
         )
@@ -273,9 +269,7 @@ class PlotNeuralBandBatchTest(unittest.TestCase):
         self.viewer._plot_neural_band_emg(batch)
 
         for tc_call in self.mock_time_column.call_args_list:
-            np.testing.assert_array_almost_equal(
-                tc_call.kwargs["timestamp"], [1.0, 3.0]
-            )
+            np.testing.assert_array_almost_equal(tc_call.kwargs["duration"], [1.0, 3.0])
         np.testing.assert_array_almost_equal(
             self.mock_scalars.columns.call_args_list[0].kwargs["scalars"],
             [10.0, 12.0],
