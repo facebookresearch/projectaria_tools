@@ -184,7 +184,7 @@ def main():
             "pillow",
             "plotly",
             "requests",
-            "rerun-sdk[notebook]==0.33.0",
+            "rerun-sdk[notebook]==0.46.0",
             "scipy",
             "tqdm",
         ],

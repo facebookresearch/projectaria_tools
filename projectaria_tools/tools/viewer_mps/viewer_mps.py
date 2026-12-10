@@ -174,7 +174,7 @@ def main() -> None:
     # .rrd: log_mps_to_rerun() installs a file sink, and the last sink installed
     # wins, so a viewer opened here would only sit empty for the whole run.
     if args.web:
-        rr.serve_web()
+        rr.serve_web_viewer(connect_to=rr.serve_grpc())
     elif not args.rrd_output_path:
         # RERUN_PATH is set by the :viewer_mps oxx_command_alias to the
         # buck-built rerun-cli; without it rerun-sdk searches PATH and fails.

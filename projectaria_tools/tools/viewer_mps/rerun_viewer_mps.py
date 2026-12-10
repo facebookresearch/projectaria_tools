@@ -380,10 +380,10 @@ def log_eye_gaze(
                 logged_eyegaze = True
             # Else (eye gaze projection is outside the image or behind the image plane)
     if not logged_eyegaze:
-        rr.log("world/device/eye-gaze", rr.Clear.flat())
+        rr.log("world/device/eye-gaze", rr.Clear())
         rr.log(
             f"world/device/{rgb_stream_label}/eye-gaze_projection",
-            rr.Clear.flat(),
+            rr.Clear(),
         )
 
 
@@ -566,27 +566,39 @@ def log_hand_tracking(
                 logged_hand_tracking_2D_normal_links = True
 
     if not logged_hand_tracking_3D:
-        rr.log("world/device/wrist-and-palm", rr.Clear.recursive())
+        clear_wrist_and_palm_3d()
 
     if not logged_hand_tracking_2D_points:
-        # If no points were found, recursively clear the 2D projections
-        rr.log(
-            f"world/device/{rgb_stream_label}/wrist-and-palm_projection",
-            rr.Clear.recursive(),
-        )
+        # If no points were found, clear all the 2D projections
+        clear_wrist_and_palm_projection(rgb_stream_label)
     else:
         if not logged_hand_tracking_2D_links:
             # If only the points links are missing, clear the links
             rr.log(
                 f"world/device/{rgb_stream_label}/wrist-and-palm_projection/link",
-                rr.Clear.recursive(),
+                rr.Clear(),
             )
         if not logged_hand_tracking_2D_normal_links:
             # If only the normal links are missing, clear the links
             rr.log(
                 f"world/device/{rgb_stream_label}/wrist-and-palm_projection/normals",
-                rr.Clear.recursive(),
+                rr.Clear(),
             )
+
+
+def clear_wrist_and_palm_3d() -> None:
+    """Log a flat clear on each 3D wrist and palm entity."""
+    for name in ["points", "links", "wrist_normals", "palm_normals"]:
+        rr.log(f"world/device/wrist-and-palm/{name}", rr.Clear())
+
+
+def clear_wrist_and_palm_projection(rgb_stream_label: str) -> None:
+    """Log a flat clear on each wrist and palm projection on the RGB image."""
+    for name in ["points", "link", "normals"]:
+        rr.log(
+            f"world/device/{rgb_stream_label}/wrist-and-palm_projection/{name}",
+            rr.Clear(),
+        )
 
 
 def log_single_hand_landmarks(
@@ -789,28 +801,20 @@ def log_hand_tracking_results(
     rgb_stream_label: str,
     down_sampling_factor: int,
 ) -> None:
-    rr.log("world/device/landmarks", rr.Clear.recursive())
-    rr.log(
-        f"world/device/{rgb_stream_label}/landmarks_projection",
-        rr.Clear.recursive(),
-    )
-    rr.log(
-        f"world/device/{rgb_stream_label}/landmarks_projection/link",
-        rr.Clear.recursive(),
-    )
-    rr.log("world/device/wrist-and-palm", rr.Clear.recursive())
-    rr.log(
-        f"world/device/{rgb_stream_label}/wrist-and-palm_projection",
-        rr.Clear.recursive(),
-    )
-    rr.log(
-        f"world/device/{rgb_stream_label}/wrist-and-palm_projection/link",
-        rr.Clear.recursive(),
-    )
-    rr.log(
-        f"world/device/{rgb_stream_label}/wrist-and-palm_projection/normals",
-        rr.Clear.recursive(),
-    )
+    # Clear every entity that `log_single_hand_landmarks` and `log_wrist_and_palm` log
+    for hand_label in ["left", "right"]:
+        rr.log(f"world/device/landmarks/points_{hand_label}", rr.Clear())
+        rr.log(f"world/device/landmarks/landmark_links_{hand_label}", rr.Clear())
+        rr.log(
+            f"world/device/{rgb_stream_label}/landmarks_projection/points_{hand_label}",
+            rr.Clear(),
+        )
+        rr.log(
+            f"world/device/{rgb_stream_label}/landmarks_projection/link_{hand_label}",
+            rr.Clear(),
+        )
+    clear_wrist_and_palm_3d()
+    clear_wrist_and_palm_projection(rgb_stream_label)
 
     if hand_tracking_results is None:
         return

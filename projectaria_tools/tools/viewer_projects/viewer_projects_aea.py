@@ -287,7 +287,7 @@ def logInstanceData(
             else:
                 rr.log(
                     f"world/device_{index}/{rgb_stream_label}/image/text",
-                    rr.Clear(recursive=False),
+                    rr.Clear(),
                 )
 
 

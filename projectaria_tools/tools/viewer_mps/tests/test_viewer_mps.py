@@ -132,7 +132,7 @@ class MainSinkSelectionTest(unittest.TestCase):
 
         # Assert
         mock_rr.spawn.assert_not_called()
-        mock_rr.serve_web.assert_not_called()
+        mock_rr.serve_grpc.assert_not_called()
         self.assertEqual(
             mock_log.call_args.kwargs["rrd_output_path"],
             "/tmp/out.rrd",
@@ -153,7 +153,7 @@ class MainSinkSelectionTest(unittest.TestCase):
 
         # Assert
         mock_rr.spawn.assert_called_once_with(executable_path=_FAKE_RERUN_PATH)
-        mock_rr.serve_web.assert_not_called()
+        mock_rr.serve_grpc.assert_not_called()
 
     def test_web_serves_and_does_not_spawn(self) -> None:
         # Arrange
@@ -168,7 +168,10 @@ class MainSinkSelectionTest(unittest.TestCase):
             with self.assertRaises(_StopAfterSinkSelection):
                 main()
 
-        mock_rr.serve_web.assert_called_once()
+        mock_rr.serve_grpc.assert_called_once()
+        mock_rr.serve_web_viewer.assert_called_once_with(
+            connect_to=mock_rr.serve_grpc.return_value
+        )
         mock_rr.spawn.assert_not_called()
 
     def test_no_vrs_and_no_mps_data_exits(self) -> None:
