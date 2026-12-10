@@ -28,11 +28,7 @@ from unittest.mock import MagicMock, patch
 import rerun as rr
 from projectaria_tools.tools.viewer_mps.rerun_viewer_mps import log_mps_to_rerun
 from projectaria_tools.tools.viewer_mps.viewer_mps import main
-
-try:
-    from rerun.chunk import RrdReader
-except ImportError:  # rerun-sdk < 0.38, which Python 3.10 still gets
-    from rerun.experimental import RrdReader
+from rerun.chunk import RrdReader
 
 
 class LogMpsToRerunTest(unittest.TestCase):

@@ -26,11 +26,7 @@ from projectaria_tools.core.calibration import DeviceVersion
 from projectaria_tools.core.sensor_data import SensorDataType
 from projectaria_tools.tools.aria_rerun_viewer.aria_data_plotter import AriaDataViewer
 from projectaria_tools.tools.aria_rerun_viewer.aria_rerun_viewer import log_vrs_to_rerun
-
-try:
-    from rerun.chunk import RrdReader
-except ImportError:  # rerun-sdk < 0.38, which Python 3.10 still gets
-    from rerun.experimental import RrdReader
+from rerun.chunk import RrdReader
 
 
 class LogVrsToSuppliedRecordingTest(unittest.TestCase):
