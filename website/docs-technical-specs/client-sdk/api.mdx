@@ -1143,7 +1143,7 @@ This class is registered by the Gen1 module and reused by Gen2, so `aria.sdk_gen
 
 ### TimeSyncRef
 
-Reference for time synchronization between host and device.
+Reference for synchronizing the receiver's steady clock with the streaming device clock.
 
 #### Constructor
 
@@ -1167,21 +1167,23 @@ Check if time synchronization data is valid.
 
 ##### `remote_timestamp_ns_from_local(local_ns: int) -> int`
 
-Convert a local timestamp to remote device timestamp.
+Convert a receiver steady-clock timestamp to the streaming device clock.
 
 **Parameters:**
-- `local_ns` (int): Local timestamp in nanoseconds
+- `local_ns` (int): Nanoseconds on the receiver's steady clock.
 
-**Returns:** Remote timestamp in nanoseconds (int)
+**Returns:** Device-clock timestamp in nanoseconds (int)
+
+**Raises:** `RuntimeError` when no device is connected. Check `is_valid()` before using a conversion.
 
 ##### `compute_latency_ms(capture_timestamp_ns: int) -> float`
 
-Compute the latency between capture and reception.
+Compute the elapsed time from sensor capture to the call to this method. The result includes time spent in queues or decoding before the call.
 
 **Parameters:**
-- `capture_timestamp_ns` (int): Capture timestamp in nanoseconds
+- `capture_timestamp_ns` (int): Capture timestamp in nanoseconds on the streaming device clock.
 
-**Returns:** Latency in milliseconds (float)
+**Returns:** Elapsed milliseconds (float), or `-1.0` when no device is connected or synchronization is invalid.
 
 ---
 
