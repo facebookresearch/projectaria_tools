@@ -56,6 +56,32 @@ opening replay source: recording.vrs (speed=1.0x)
 
 **Replay reuses the live `StreamDataInterface`,** so callbacks are registered exactly as they would be for streaming, and only fire for streams the recording actually contains. Nothing in your callback code needs to know whether it is being driven by a device or a file.
 
+**On Client SDK 2.6.0, H.265 replay callbacks can carry encoded video even with `enable_image_decoding=True`.** A callback can receive a valid `ImageData` while `to_numpy_array()` raises. For offline replay, use the callback's device timestamp to read decoded pixels from the same VRS with Project Aria Tools. Check the returned capture timestamp because an `AFTER` query can return a later frame.
+
+```python
+from projectaria_tools.core import data_provider
+from projectaria_tools.core.sensor_data import TimeDomain, TimeQueryOptions
+
+# config.filename is the input to ReplaySourceConfig.
+provider = data_provider.create_vrs_data_provider(config.filename)
+assert provider is not None
+rgb_stream = provider.get_stream_id_from_label("camera-rgb")
+assert rgb_stream is not None
+
+def rgb_callback(_image, record):
+    target_ns = record.capture_timestamp_ns
+    decoded, actual = provider.get_image_data_by_time_ns(
+        rgb_stream, target_ns, TimeDomain.DEVICE_TIME, TimeQueryOptions.AFTER
+    )
+    if decoded.is_valid() and actual.capture_timestamp_ns == target_ns:
+        pixels = decoded.to_numpy_array()
+        # Process pixels at target_ns.
+
+stream_data.register_rgb_callback(rgb_callback)
+```
+
+Counting callbacks checks delivery. If downstream code uses pixel arrays, exercise image materialization in the replay test too.
+
 **`ReplaySourceConfig` can replay a sub-range,** which is what you want against a long capture:
 
 | Field | Default | Description |
