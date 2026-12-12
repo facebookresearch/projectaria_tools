@@ -50,15 +50,16 @@ Quick reference for Aria Gen 2 technical specifications.
 
 ### Common Stream IDs
 
-| Stream Label | StreamId | Type |
-|--------------|----------|------|
-| rgb | 214-1 | Camera |
-| slam-left | 1201-1 | Camera |
-| slam-right | 1201-2 | Camera |
-| imu-left | 1202-1 | IMU |
-| imu-right | 1202-2 | IMU |
-| eyetracking | 231-1 | MP Output |
-| handtracking | 232-1 | MP Output |
+| Stream Label       | Stream ID         | Type      |
+| ------------------ | ----------------- | --------- |
+| `camera-rgb`       | `214-1`           | Camera    |
+| `slam-front-left`  | `1201-1`          | Camera    |
+| `slam-front-right` | `1201-2`          | Camera    |
+| `imu-left`         | `1202-1`          | IMU       |
+| `imu-right`        | `1202-2`          | IMU       |
+| `mic`              | `231-1`           | Audio     |
+| `eyegaze`          | `373-1`           | MP Output |
+| `handtracking`     | `371-*` (dynamic) | MP Output |
 
 [Full stream ID mapper →](/technical-specs/vrs/streamid-label-mapper)
 
