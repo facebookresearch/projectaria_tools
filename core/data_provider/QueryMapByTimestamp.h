@@ -31,12 +31,17 @@ namespace projectaria::tools::data_provider {
  * invalid result
  * (3) After: returns the timestamp right after (or equal to) ts. If ts > end, we
  * return  an invalid result
+ * @return tsMap.end() when the map is empty or the requested timestamp is unavailable
  */
 template <typename T>
 typename std::map<int64_t, T>::const_iterator queryMapByTimestamp(
     const std::map<int64_t, T>& tsMap,
     int64_t ts,
     const TimeQueryOptions& timeQueryOptions = TimeQueryOptions::Closest) {
+  if (tsMap.empty()) {
+    return tsMap.end();
+  }
+
   // first check if exact match exists
   auto itExact = tsMap.find(ts);
   if (itExact != tsMap.end()) {

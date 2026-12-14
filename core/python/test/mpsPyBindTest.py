@@ -24,6 +24,7 @@ import unittest
 
 import numpy as np
 from projectaria_tools.core import data_provider, mps
+from projectaria_tools.core.sensor_data import TimeQueryOptions
 from projectaria_tools.core.stream_id import StreamId
 
 TEST_FOLDER = os.getenv("TEST_FOLDER")
@@ -696,6 +697,29 @@ class MPSDataProvider(unittest.TestCase):
         assert dp.get_slam_version() == TEST_VERSION
         assert dp.get_eyegaze_version() == TEST_VERSION
         assert dp.get_hand_tracking_version() == TEST_VERSION
+
+    def test_data_provider_eyegaze_without_samples(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            gaze_folder = os.path.join(root, "eye_gaze")
+            os.mkdir(gaze_folder)
+            gaze_path = os.path.join(gaze_folder, "general_eye_gaze.csv")
+            with open(gaze_path, "w", encoding="utf-8") as stream:
+                stream.write(
+                    "tracking_timestamp_us,yaw_rads_cpf,pitch_rads_cpf,depth_m,"
+                    "yaw_low_rads_cpf,pitch_low_rads_cpf,yaw_high_rads_cpf,"
+                    "pitch_high_rads_cpf\n"
+                )
+
+            paths = mps.MpsDataPathsProvider(root).get_data_paths()
+            provider = mps.MpsDataProvider(paths)
+            self.assertTrue(provider.has_general_eyegaze())
+            for option in (
+                TimeQueryOptions.BEFORE,
+                TimeQueryOptions.AFTER,
+                TimeQueryOptions.CLOSEST,
+            ):
+                with self.subTest(option=option):
+                    self.assertIsNone(provider.get_general_eyegaze(1_000, option))
 
     def test_data_provider_missing_path(self) -> None:
         """
