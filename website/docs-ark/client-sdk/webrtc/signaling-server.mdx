@@ -429,6 +429,28 @@ carrying both peers' addresses, and the DTLS fingerprints they use to authentica
 other's media keys. TLS gives that exchange confidentiality and integrity. Media
 encryption is unaffected either way; it is negotiated separately between the peers.
 
+The TLS listener prefers the hybrid post-quantum key exchange `X25519MLKEM768` when the
+Python that runs the server allows it:
+
+- On Python 3.15 or later built with OpenSSL 3.5 or later, the server sets the key
+  exchange groups itself, `X25519MLKEM768` first, and logs the group each handshake
+  agreed on.
+- On an older Python built with OpenSSL 3.5 or later, as on Debian 13 or Ubuntu 25.10 and
+  later, the listener uses OpenSSL's default groups. Those put `X25519MLKEM768` first
+  unless a system crypto policy changes them. The server cannot check that, so it logs a
+  warning when it starts; the `openssl s_client -groups X25519MLKEM768` probe in step 5 shows what it agrees on.
+- On an older OpenSSL, the listener uses classical key exchange only, and the server logs
+  a warning when it starts.
+
+Check the OpenSSL your service uses:
+
+```bash
+/opt/aria-signaling/bin/python -c "import ssl; print(ssl.OPENSSL_VERSION)"
+```
+
+This changes the key exchange only. The listener still accepts clients that offer only
+classical groups, and the server certificate and its signature stay classical.
+
 :::note A DNS name is not required
 You do not need a domain. This deployment is designed to work on a **bare public IP**
 with a self-signed certificate: a peer pointed at your own CA anchor skips the hostname
@@ -534,6 +556,11 @@ openssl s_client -connect "$SERVER_HOST:9443" -alpn h2 -CAfile /etc/aria/server.
 
 Expect `Verify return code: 0 (ok)` and `ALPN protocol: h2`. `ALPN protocol: none` is the
 one to act on — peers will fail against it with an opaque connect error.
+
+To see the key exchange from a machine with OpenSSL 3.5 or later, add
+`-groups X25519MLKEM768` to the same command and grep for `Negotiated TLS1.3 group`. Expect
+`X25519MLKEM768`. A handshake failure means the server cannot use that group: its
+OpenSSL is older than 3.5, or a system crypto policy removed the group.
 
 ### 6. Point the receiver at it
 
