@@ -5,7 +5,7 @@ title: Streaming Example
 
 # Streaming Example
 
-Stream live sensor data from the device to your PC over HTTP, with a typed callback per sensor, and optionally record what arrives to a VRS file on the host.
+Stream live sensor data from the device to your PC over HTTP, with a typed callback per sensor, and optionally record what arrives to VRS files on the host.
 
 **Script:** `device_streaming.py` ([export the samples](/ark/client-sdk/python-sdk/python-interface#export-example-code) to get it)
 
@@ -28,14 +28,14 @@ python ~/Downloads/projectaria_client_sdk_samples_gen2/device_streaming.py
 # Over Wi-Fi instead of USB
 python ~/Downloads/projectaria_client_sdk_samples_gen2/device_streaming.py --interface wifi_sta
 
-# Also save the received stream to a VRS file on this host
+# Also save the received stream to VRS files in a folder on this host
 python ~/Downloads/projectaria_client_sdk_samples_gen2/device_streaming.py \
-    --record-to-vrs ~/Downloads/streaming_capture.vrs
+    --record-to-vrs ~/Downloads/streaming_capture
 ```
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--record-to-vrs <path>` | *(off)* | Save the received stream to a VRS file on the host |
+| `--record-to-vrs <folder>` | *(off)* | Save the received stream to VRS files in this folder on the host |
 | `--profile-name <name>` | `profile9` | Streaming profile name |
 | `--custom-profile-path <path>` | *(none)* | Custom profile file. Takes priority over `--profile-name` |
 | `--interface <usb\|wifi_sta\|wifi_sap>` | `usb` | `usb` for USB-NCM, `wifi_sta` for a Wi-Fi network, `wifi_sap` for the on-device hotspot |

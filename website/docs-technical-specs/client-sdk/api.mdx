@@ -456,11 +456,11 @@ The `StreamDataInterface` class handles receiving and processing streaming data 
 #### Constructor
 
 ```python
-StreamDataInterface(enable_image_decoding: bool)
+StreamDataInterface(enable_image_decoding: bool = True)
 ```
 
 **Parameters:**
-- `enable_image_decoding` (bool): Decode incoming images before delivering them to the image callbacks. When False, image callbacks receive the encoded access units and you decode them yourself.
+- `enable_image_decoding` (bool, default True): Decode incoming images before delivering them to the image callbacks. When False, image callbacks receive the encoded access units and you decode them yourself. For now this class has no built-in H.265 decoder, so the option has no effect: H.265 and JPEG frames arrive encoded and uncompressed frames as pixels. `StreamReceiver` decodes H.265 frames in Python, and drops uncompressed and JPEG frames while decoding.
 
 #### Attributes
 
@@ -485,10 +485,10 @@ Callbacks are invoked from internal SDK threads, not the main thread. Any state 
 
 ##### `record_to_vrs(vrs_path: str) -> None`
 
-Save streaming data to a VRS file on the host.
+Records the received stream to VRS files in the folder `vrs_path`. A file starts when the device calibration arrives and is named after the local time; a new stream's calibration starts a new file. The file closes when the stream data interface is destroyed. Raises `RuntimeError` over WebRTC.
 
 **Parameters:**
-- `vrs_path` (str): Path where VRS file from received streaming data will be saved
+- `vrs_path` (str): Folder where the VRS files are written.
 
 ##### `clear_callbacks() -> None`
 
