@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+#include <data_provider/VrsDataProvider.h>
 #include <data_provider/data_layout/AudioMetadata.h>
+#include <data_provider/data_layout/TimeSyncMetadata.h>
 #include <data_provider/players/AudioPlayer.h>
 
 #include <gtest/gtest.h>
@@ -108,7 +110,88 @@ void writeTempPcmS16Vrs(const std::string& path, const std::vector<int16_t>& sam
   ASSERT_EQ(writer.writeToFile(path), 0);
 }
 
+class TestPoseRecordable : public vrs::Recordable {
+ public:
+  TestPoseRecordable()
+      : Recordable(vrs::RecordableTypeId::PoseRecordableClass, "device/oatmeal/hand") {}
+
+  const vrs::Record* createConfigurationRecord() override {
+    return createRecord(0.0, vrs::Record::Type::CONFIGURATION, 1);
+  }
+
+  const vrs::Record* createStateRecord() override {
+    return createRecord(0.0, vrs::Record::Type::STATE, 1);
+  }
+};
+
+class TestTimeSyncRecordable : public vrs::Recordable {
+ public:
+  TestTimeSyncRecordable() : Recordable(vrs::RecordableTypeId::TimeRecordableClass, "test") {
+    addRecordFormat(vrs::Record::Type::CONFIGURATION, 1, config_.getContentBlock(), {&config_});
+    addRecordFormat(vrs::Record::Type::DATA, 1, data_.getContentBlock(), {&data_});
+  }
+
+  const vrs::Record* createConfigurationRecord() override {
+    config_.streamId.set(0);
+    config_.sampleRateHz.set(1.0);
+    config_.mode.stage("TIMECODE");
+    return createRecord(0.0, vrs::Record::Type::CONFIGURATION, 1, vrs::DataSource(config_));
+  }
+
+  const vrs::Record* createStateRecord() override {
+    return createRecord(0.0, vrs::Record::Type::STATE, 1);
+  }
+
+  void writeData(double seconds, int64_t device, int64_t timeCode) {
+    data_.monotonicTimestampNs.set(device);
+    data_.realTimestampNs.set(timeCode);
+    createRecord(seconds, vrs::Record::Type::DATA, 1, vrs::DataSource(data_));
+  }
+
+ private:
+  datalayout::TimeSyncConfigRecordMetadata config_;
+  datalayout::TimeSyncDataRecordMetadata data_;
+};
+
 } // namespace
+
+TEST(VrsDataProviderAudioTest, SelectionIgnoresDuplicateExcludedPoseAndSupportsTimeSync) {
+  TempFileGuard file{vrs::os::getUniquePath(vrs::os::getTempFolder() + "selected_audio")};
+  vrs::RecordFileWriter writer;
+  writer.setTag("device_type", "Oatmeal");
+  PcmS16AudioRecordable audio({0, -1, 100, -100});
+  TestPoseRecordable poseA;
+  TestPoseRecordable poseB;
+  TestTimeSyncRecordable clock;
+  for (auto* recordable : std::initializer_list<vrs::Recordable*>{&audio, &poseA, &poseB, &clock}) {
+    writer.addRecordable(recordable);
+    recordable->createConfigurationRecord();
+  }
+  audio.writeDataRecord();
+  clock.writeData(1.0, 1'000'000'000, 2'000'000'000);
+  clock.writeData(2.0, 2'000'000'000, 3'000'000'000);
+  ASSERT_EQ(writer.writeToFile(file.path), 0);
+
+  try {
+    createVrsDataProvider(file.path);
+    FAIL() << "Expected the duplicate pose label to be rejected";
+  } catch (const std::runtime_error& error) {
+    EXPECT_NE(std::string(error.what()).find("More than one hand pose stream"), std::string::npos);
+  }
+
+  const auto audioId = audio.getStreamId();
+  const auto audioOnly = createVrsDataProviderForStreams(file.path, {audioId});
+  ASSERT_TRUE(audioOnly);
+  EXPECT_EQ(audioOnly->getAllStreams(), std::set<vrs::StreamId>{audioId});
+  EXPECT_EQ(audioOnly->getNumData(audioId), 1u);
+  EXPECT_FALSE(audioOnly->supportsTimeDomain(audioId, TimeDomain::TimeCode));
+
+  const auto withClock = createVrsDataProviderForStreams(file.path, {audioId, clock.getStreamId()});
+  ASSERT_TRUE(withClock);
+  EXPECT_EQ(withClock->getAllStreams(), std::set<vrs::StreamId>{audioId});
+  EXPECT_TRUE(withClock->supportsTimeDomain(audioId, TimeDomain::TimeCode));
+  EXPECT_EQ(withClock->convertFromDeviceTimeToTimeCodeNs(1'500'000'000), 2'500'000'000);
+}
 
 // AudioPlayer must read a raw PCM/S16 stream (it used to throw "Unsupported audio
 // sample format: int16le"), widening the int16 samples verbatim to int32 and

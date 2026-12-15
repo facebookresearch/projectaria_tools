@@ -18,6 +18,7 @@
 
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 
 #include <calibration/DeviceCalibration.h>
@@ -38,6 +39,16 @@ class VrsDataProvider;
  * @param vrsFilename Single vrs file to read from.
  */
 std::shared_ptr<VrsDataProvider> createVrsDataProvider(const std::string& vrsFilename);
+
+/**
+ * @brief Create a provider that activates only the requested streams.
+ * @param vrsFilename Single vrs file to read from.
+ * @param streamIds Requested stream IDs, including at least one sensor stream. Optional time-sync
+ * streams provide clock conversion but are not returned by getAllStreams().
+ */
+std::shared_ptr<VrsDataProvider> createVrsDataProviderForStreams(
+    const std::string& vrsFilename,
+    const std::set<vrs::StreamId>& streamIds);
 
 /**
  * @brief Given a vrs file that contains data collected from Aria devices, createVrsDataProvider

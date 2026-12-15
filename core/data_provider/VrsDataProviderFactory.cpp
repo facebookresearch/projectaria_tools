@@ -113,21 +113,23 @@ SensorDataType getSensorDataType(const vrs::RecordableTypeId& id, const std::str
 
 class VrsDataProviderFactory {
  public:
-  explicit VrsDataProviderFactory(std::shared_ptr<vrs::MultiRecordFileReader> reader);
+  explicit VrsDataProviderFactory(
+      std::shared_ptr<vrs::MultiRecordFileReader> reader,
+      const std::set<vrs::StreamId>* selectedStreams = nullptr);
 
-  std::shared_ptr<VrsDataProvider> createProvider();
+  std::shared_ptr<VrsDataProvider> createProvider(const std::set<vrs::StreamId>* selectedStreams);
 
  private:
   // load device version (Gen1, Gen2)
   void loadDeviceVersion();
   // load streams
-  void addPlayers();
+  void addPlayers(const std::set<vrs::StreamId>* selectedStreams);
   // load calibration by reader_.get_tag
   void loadCalibration();
   // establish stream id <=> label mapping to associate streams with calibration
-  void loadStreamIdLabelMapper();
+  void loadStreamIdLabelMapper(const std::set<vrs::StreamId>* selectedStreams);
   // change intrinsics based on camera configs
-  void checkCalibrationConfigConsistency();
+  void checkCalibrationConfigConsistency(bool selectedOnly);
   // add the stream player that contains time code data
   void tryAddTimeSyncPlayer(const vrs::StreamId& streamId);
   // backfill T_Cpf_Device values to EyeGazePlayers
@@ -137,7 +139,7 @@ class VrsDataProviderFactory {
 
  private:
   std::shared_ptr<vrs::MultiRecordFileReader> reader_;
-  calibration::DeviceVersion deviceVersion_;
+  calibration::DeviceVersion deviceVersion_ = calibration::DeviceVersion::NotValid;
 
   std::map<vrs::StreamId, std::shared_ptr<ImageSensorPlayer>> imagePlayers_;
   std::map<vrs::StreamId, std::shared_ptr<MotionSensorPlayer>> motionPlayers_;
@@ -163,13 +165,15 @@ class VrsDataProviderFactory {
   std::optional<calibration::DeviceCalibration> maybeDeviceCalib_;
 };
 
-VrsDataProviderFactory::VrsDataProviderFactory(std::shared_ptr<vrs::MultiRecordFileReader> reader)
+VrsDataProviderFactory::VrsDataProviderFactory(
+    std::shared_ptr<vrs::MultiRecordFileReader> reader,
+    const std::set<vrs::StreamId>* selectedStreams)
     : reader_(reader) {
   loadDeviceVersion();
-  loadStreamIdLabelMapper();
-  addPlayers();
+  loadStreamIdLabelMapper(selectedStreams);
+  addPlayers(selectedStreams);
   loadCalibration();
-  checkCalibrationConfigConsistency();
+  checkCalibrationConfigConsistency(selectedStreams != nullptr);
   setT_Cpf_DeviceForEyeGazePlayers();
   setT_BodyImu_DeviceForVioPlayers();
 }
@@ -184,8 +188,11 @@ void VrsDataProviderFactory::loadDeviceVersion() {
   }
 }
 
-void VrsDataProviderFactory::addPlayers() {
+void VrsDataProviderFactory::addPlayers(const std::set<vrs::StreamId>* selectedStreams) {
   for (const auto& streamId : reader_->getStreams()) {
+    if (selectedStreams != nullptr && !selectedStreams->contains(streamId)) {
+      continue;
+    }
     const SensorDataType sensorDataType =
         getSensorDataType(streamId.getTypeId(), reader_->getFlavor(streamId));
 
@@ -323,7 +330,17 @@ void VrsDataProviderFactory::addPlayers() {
       }
     }
   }
-  checkAndThrow(reader_->readFirstConfigurationRecords(), "Fail to read all configuration records");
+  if (selectedStreams == nullptr) {
+    checkAndThrow(
+        reader_->readFirstConfigurationRecords(), "Fail to read all configuration records");
+  } else {
+    for (const auto& streamId : *selectedStreams) {
+      checkAndThrow(
+          reader_->readFirstConfigurationRecord(streamId),
+          fmt::format(
+              "Cannot read configuration for selected stream {}", streamId.getNumericName()));
+    }
+  }
 }
 
 void VrsDataProviderFactory::loadCalibration() {
@@ -338,11 +355,12 @@ void VrsDataProviderFactory::loadCalibration() {
       fmt::format("Cannot parse calib json string.\n{}", calibJsonStr));
 }
 
-void VrsDataProviderFactory::loadStreamIdLabelMapper() {
-  streamIdLabelMapper_ = getAriaStreamIdLabelMapper(deviceVersion_, reader_);
+void VrsDataProviderFactory::loadStreamIdLabelMapper(
+    const std::set<vrs::StreamId>* selectedStreams) {
+  streamIdLabelMapper_ = getAriaStreamIdLabelMapper(deviceVersion_, reader_, selectedStreams);
 }
 
-void VrsDataProviderFactory::checkCalibrationConfigConsistency() {
+void VrsDataProviderFactory::checkCalibrationConfigConsistency(bool selectedOnly) {
   if (!maybeDeviceCalib_) { // no op if calibration doesn't exist
     return;
   }
@@ -359,6 +377,9 @@ void VrsDataProviderFactory::checkCalibrationConfigConsistency() {
     const auto maybeStreamId = isAriaGen1Et
         ? streamIdLabelMapper_->getStreamIdFromLabel("camera-et")
         : streamIdLabelMapper_->getStreamIdFromLabel(label);
+    if (selectedOnly && !maybeStreamId) {
+      continue;
+    }
     checkAndThrow(
         maybeStreamId.has_value(),
         fmt::format(
@@ -451,15 +472,13 @@ void VrsDataProviderFactory::setT_BodyImu_DeviceForVioPlayers() {
   }
 }
 
-std::shared_ptr<VrsDataProvider> VrsDataProviderFactory::createProvider() {
-  bool hasStreamPlayer = false;
-  if (!imagePlayers_.empty()) {
-    hasStreamPlayer = true;
+std::shared_ptr<VrsDataProvider> VrsDataProviderFactory::createProvider(
+    const std::set<vrs::StreamId>* selectedStreams) {
+  if (selectedStreams == nullptr) {
+    checkAndThrow(
+        !imagePlayers_.empty() || !motionPlayers_.empty(),
+        "No stream activated, cannot create provider");
   }
-  if (!motionPlayers_.empty()) {
-    hasStreamPlayer = true;
-  }
-  checkAndThrow(hasStreamPlayer, "No stream activated, cannot create provider");
 
   const MetadataTimeSyncMode metadataTimeSyncMode =
       determineTimeSyncMode(reader_->getTags(), deviceVersion_, timesyncPlayers_);
@@ -489,6 +508,15 @@ std::shared_ptr<VrsDataProvider> VrsDataProviderFactory::createProvider() {
       timeSyncMapper,
       neuralBandTimeMapper,
       metadataTimeSyncMode);
+
+  if (selectedStreams != nullptr) {
+    auto activated = interface->getStreamIds();
+    checkAndThrow(!activated.empty(), "Select at least one sensor stream");
+    for (const auto& [_, player] : timesyncPlayers_) {
+      activated.insert(player->getStreamId());
+    }
+    checkAndThrow(activated == *selectedStreams, "Not all selected streams are supported");
+  }
 
   auto configMap = std::make_shared<StreamIdConfigurationMapper>(
       reader_,
@@ -520,7 +548,10 @@ std::shared_ptr<VrsDataProvider> VrsDataProviderFactory::createProvider() {
 }
 } // namespace
 
-std::shared_ptr<VrsDataProvider> createVrsDataProvider(const std::string& vrsFilename) {
+namespace {
+std::shared_ptr<VrsDataProvider> openVrsDataProvider(
+    const std::string& vrsFilename,
+    const std::set<vrs::StreamId>* selectedStreams) {
   // Add support for decoding H.265
   vrs::utils::DecoderFactory::get().registerDecoderMaker(vrs::vxprs::xprsDecoderMaker);
 
@@ -529,8 +560,20 @@ std::shared_ptr<VrsDataProvider> createVrsDataProvider(const std::string& vrsFil
     XR_LOGE("Cannot open vrsFile {}.", vrsFilename);
     return {};
   }
-  VrsDataProviderFactory factory(reader);
-  return factory.createProvider();
+  VrsDataProviderFactory factory(reader, selectedStreams);
+  return factory.createProvider(selectedStreams);
+}
+} // namespace
+
+std::shared_ptr<VrsDataProvider> createVrsDataProvider(const std::string& vrsFilename) {
+  return openVrsDataProvider(vrsFilename, nullptr);
+}
+
+std::shared_ptr<VrsDataProvider> createVrsDataProviderForStreams(
+    const std::string& vrsFilename,
+    const std::set<vrs::StreamId>& streamIds) {
+  checkAndThrow(!streamIds.empty(), "Expected at least one selected stream");
+  return openVrsDataProvider(vrsFilename, &streamIds);
 }
 
 } // namespace projectaria::tools::data_provider

@@ -85,7 +85,8 @@ std::map<vrs::StreamId, std::string> getAriaGen1StreamIdToLabel() {
 
 // Helper function to get stream Id -> label mapping for Gen2, which is dynamically read from VRS
 std::map<vrs::StreamId, std::string> getAriaGen2StreamIdToLabel(
-    const std::shared_ptr<vrs::MultiRecordFileReader>& reader) {
+    const std::shared_ptr<vrs::MultiRecordFileReader>& reader,
+    const std::set<vrs::StreamId>* selectedStreams) {
   // The following fields are static
   std::map<vrs::StreamId, std::string> streamIdToLabel = {
       // streams below have calibration
@@ -115,30 +116,26 @@ std::map<vrs::StreamId, std::string> getAriaGen2StreamIdToLabel(
       {vrs::StreamId::fromNumericName("373-1"), "eyegaze"},
   };
 
-  // Hand pose and VIO streams can be dynamic
-  const std::vector<vrs::StreamId> maybeHandPoseStreamIds =
-      reader->getStreams(vrs::RecordableTypeId::PoseRecordableClass, "device/oatmeal/hand");
-  if (maybeHandPoseStreamIds.size() == 1) {
-    streamIdToLabel.emplace(maybeHandPoseStreamIds[0], "handtracking");
-  } else if (maybeHandPoseStreamIds.size() > 1) {
-    throw std::runtime_error("More than one hand pose stream found in the VRS file.");
-  }
-
-  const std::vector<vrs::StreamId> maybeVioStreamIds =
-      reader->getStreams(vrs::RecordableTypeId::PoseRecordableClass, "device/oatmeal/vio");
-  if (maybeVioStreamIds.size() == 1) {
-    streamIdToLabel.emplace(maybeVioStreamIds[0], "vio");
-  } else if (maybeVioStreamIds.size() > 1) {
-    throw std::runtime_error("More than one vio stream found in the VRS file.");
-  }
-
-  const std::vector<vrs::StreamId> maybeVioHighFreqStreamIds = reader->getStreams(
-      vrs::RecordableTypeId::PoseRecordableClass, "device/oatmeal/vio_high_frequency");
-  if (maybeVioHighFreqStreamIds.size() == 1) {
-    streamIdToLabel.emplace(maybeVioHighFreqStreamIds[0], "vio_high_frequency");
-  } else if (maybeVioHighFreqStreamIds.size() > 1) {
-    throw std::runtime_error("More than one vio high frequency stream found in the VRS file.");
-  }
+  const auto addPoseLabel = [&](const char* flavor, const char* label, const char* description) {
+    const auto streams = reader->getStreams(vrs::RecordableTypeId::PoseRecordableClass, flavor);
+    std::optional<vrs::StreamId> match;
+    for (const auto& stream : streams) {
+      if (selectedStreams != nullptr && !selectedStreams->contains(stream)) {
+        continue;
+      }
+      if (match) {
+        throw std::runtime_error(
+            fmt::format("More than one {} stream found in the VRS file.", description));
+      }
+      match = stream;
+    }
+    if (match) {
+      streamIdToLabel.emplace(*match, label);
+    }
+  };
+  addPoseLabel("device/oatmeal/hand", "handtracking", "hand pose");
+  addPoseLabel("device/oatmeal/vio", "vio", "vio");
+  addPoseLabel("device/oatmeal/vio_high_frequency", "vio_high_frequency", "vio high frequency");
   return streamIdToLabel;
 }
 
@@ -176,6 +173,13 @@ std::optional<calibration::DeviceVersion> getCalibrationDeviceVersion(
 std::shared_ptr<StreamIdLabelMapper> getAriaStreamIdLabelMapper(
     const calibration::DeviceVersion& deviceVersion,
     std::shared_ptr<vrs::MultiRecordFileReader> reader) {
+  return getAriaStreamIdLabelMapper(deviceVersion, reader, nullptr);
+}
+
+std::shared_ptr<StreamIdLabelMapper> getAriaStreamIdLabelMapper(
+    const calibration::DeviceVersion& deviceVersion,
+    std::shared_ptr<vrs::MultiRecordFileReader> reader,
+    const std::set<vrs::StreamId>* selectedStreams) {
   std::map<vrs::StreamId, std::string> streamIdToLabel;
   if (deviceVersion == calibration::DeviceVersion::Gen1) {
     streamIdToLabel = getAriaGen1StreamIdToLabel();
@@ -184,7 +188,7 @@ std::shared_ptr<StreamIdLabelMapper> getAriaStreamIdLabelMapper(
       throw std::runtime_error("VRS reader needs to be provided for Gen2 StreamIdLabelMapper");
     }
 
-    streamIdToLabel = getAriaGen2StreamIdToLabel(reader);
+    streamIdToLabel = getAriaGen2StreamIdToLabel(reader, selectedStreams);
   } else {
     fmt::print(
         "WARNING: Unsupported device version for label to stream id mapping: {}",

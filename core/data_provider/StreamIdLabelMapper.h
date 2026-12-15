@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 
 #include <calibration/DeviceVersion.h>
@@ -54,6 +55,12 @@ class StreamIdLabelMapper {
 std::shared_ptr<StreamIdLabelMapper> getAriaStreamIdLabelMapper(
     const calibration::DeviceVersion& deviceVersion,
     std::shared_ptr<vrs::MultiRecordFileReader> reader = nullptr);
+
+// Restrict dynamic label discovery to the requested streams when supplied.
+std::shared_ptr<StreamIdLabelMapper> getAriaStreamIdLabelMapper(
+    const calibration::DeviceVersion& deviceVersion,
+    std::shared_ptr<vrs::MultiRecordFileReader> reader,
+    const std::set<vrs::StreamId>* selectedStreams);
 
 /**
  * @brief The Aria device version whose stream layout a recording uses, from its VRS file tags.

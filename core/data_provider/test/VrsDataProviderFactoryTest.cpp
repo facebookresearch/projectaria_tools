@@ -36,3 +36,34 @@ TEST(VrsDataProvider, Factory) {
   EXPECT_EQ(providerGen2->getDeviceVersion(), projectaria::tools::calibration::DeviceVersion::Gen2);
   EXPECT_FALSE(createVrsDataProvider("123"));
 }
+
+TEST(VrsDataProvider, SelectsStreamsBeforeCalibration) {
+  const auto full = createVrsDataProvider(ariaGen2TestDataPath);
+  ASSERT_TRUE(full);
+  const auto left = full->getStreamIdFromLabel("camera-et-left");
+  const auto right = full->getStreamIdFromLabel("camera-et-right");
+  const auto rgb = full->getStreamIdFromLabel("camera-rgb");
+  ASSERT_TRUE(left.has_value());
+  ASSERT_TRUE(right.has_value());
+  ASSERT_TRUE(rgb.has_value());
+  ASSERT_TRUE(full->checkStreamIsActive(*rgb));
+
+  const std::set<vrs::StreamId> eyes{*left, *right};
+  const auto selected = createVrsDataProviderForStreams(ariaGen2TestDataPath, eyes);
+  ASSERT_TRUE(selected);
+  EXPECT_EQ(selected->getAllStreams(), eyes);
+  EXPECT_FALSE(selected->checkStreamIsActive(*rgb));
+  for (const auto& eye : eyes) {
+    EXPECT_GT(selected->getNumData(eye), 0);
+    EXPECT_EQ(selected->getNumData(eye), full->getNumData(eye));
+    EXPECT_EQ(
+        selected->getTimestampsNs(eye, TimeDomain::DeviceTime),
+        full->getTimestampsNs(eye, TimeDomain::DeviceTime));
+  }
+  try {
+    createVrsDataProviderForStreams(ariaGen2TestDataPath, {});
+    FAIL() << "Expected empty selection to be rejected";
+  } catch (const std::runtime_error& error) {
+    EXPECT_STREQ(error.what(), "Expected at least one selected stream");
+  }
+}

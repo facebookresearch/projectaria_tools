@@ -714,6 +714,16 @@ inline void exportVrsDataProvider(py::module& m) {
       py::arg("vrs_filename"),
       "Factory class to create a VrsDataProvider class.");
 
+  m.def(
+      "create_vrs_data_provider_for_streams",
+      [](const std::string& vrsFilename, const std::vector<vrs::StreamId>& streamIds) {
+        return createVrsDataProviderForStreams(
+            vrsFilename, std::set<vrs::StreamId>(streamIds.begin(), streamIds.end()));
+      },
+      py::arg("vrs_filename"),
+      py::arg("stream_ids"),
+      "Create a VRS data provider that activates only the requested streams.");
+
   declareSubstreamSelector(m);
   declareDeliverQueued(m);
   declareVrsDataProvider(m);
