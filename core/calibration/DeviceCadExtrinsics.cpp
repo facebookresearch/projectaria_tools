@@ -16,12 +16,23 @@
 
 #include <calibration/DeviceCadExtrinsics.h>
 
+#include <cerrno>
+#include <clocale>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <istream>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 #include <unordered_set>
+
+#if defined(__APPLE__)
+#include <xlocale.h>
+#else
+#include <locale.h>
+#include <stdlib.h>
+#endif
 
 #include <calibration/ConfigFileLoader.h>
 
@@ -47,6 +58,40 @@ std::vector<std::string> tokenize(const std::string& input, char delimiter) {
   return tokens;
 }
 
+// `std::strtod` in the "C" locale, made once, so '.' is the decimal point whatever locale the
+// process or another thread installs.
+double strtodInCLocale(const char* text, char** end) {
+#if defined(_WIN32)
+  static const _locale_t cLocale = _create_locale(LC_NUMERIC, "C");
+  if (cLocale != nullptr) {
+    return _strtod_l(text, end, cLocale);
+  }
+#else
+  static const locale_t cLocale = newlocale(LC_NUMERIC_MASK, "C", nullptr);
+  if (cLocale != nullptr) {
+    return strtod_l(text, end, cLocale);
+  }
+#endif
+  throw std::runtime_error("Cannot create the C locale to read CAD CSV numbers");
+}
+
+// Reads a whole CSV field as a decimal or hexadecimal `std::strtod` number in the "C" locale.
+// Surrounding whitespace is allowed. The number must be finite, and a nonzero number must not
+// underflow to zero; a subnormal result is kept.
+double parseCsvNumber(const std::string& token) {
+  const char* begin = token.c_str();
+  char* end = nullptr;
+  errno = 0;
+  const double value = strtodInCLocale(begin, &end);
+  const bool underflowsToZero = errno == ERANGE && value == 0.0;
+  const std::string_view rest(end, static_cast<size_t>(token.data() + token.size() - end));
+  if (end == begin || rest.find_first_not_of(" \t\n\v\f\r") != std::string_view::npos ||
+      !std::isfinite(value) || underflowsToZero) {
+    throw std::invalid_argument(fmt::format("Invalid number in CAD CSV: '{}'", token));
+  }
+  return value;
+}
+
 // Helper function for parsing a csv line as a <label,SE3d pose>,
 // the csv line should have the format of:
 //      label, trans_x, trans_y, trans_z, YAxis_x , YAxis_y, YAxis_z, ZAxis_x, ZAxis_y, ZAxis_z
@@ -68,11 +113,13 @@ std::optional<std::pair<std::string, Sophus::SE3d>> readSingleCsvLine(const std:
 
   // Parse translation
   const Eigen::Vector3d translation = {
-      std::stod(tokens[1]), std::stod(tokens[2]), std::stod(tokens[3])};
+      parseCsvNumber(tokens[1]), parseCsvNumber(tokens[2]), parseCsvNumber(tokens[3])};
 
   // Parse unit vector Y and Z
-  Eigen::Vector3d unitY = {std::stod(tokens[4]), std::stod(tokens[5]), std::stod(tokens[6])};
-  Eigen::Vector3d unitZ = {std::stod(tokens[7]), std::stod(tokens[8]), std::stod(tokens[9])};
+  Eigen::Vector3d unitY = {
+      parseCsvNumber(tokens[4]), parseCsvNumber(tokens[5]), parseCsvNumber(tokens[6])};
+  Eigen::Vector3d unitZ = {
+      parseCsvNumber(tokens[7]), parseCsvNumber(tokens[8]), parseCsvNumber(tokens[9])};
 
   // Normalize unitY and unitZ
   unitY = unitY.normalized();

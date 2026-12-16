@@ -19,6 +19,10 @@ add_subdirectory(camera_projections)
 add_subdirectory(loader)
 add_subdirectory(utility)
 
+if(BUILD_UNIT_TEST)
+    add_subdirectory(test)
+endif()
+
 add_library(device_version
     DeviceVersion.cpp DeviceVersion.h)
 target_include_directories(device_version PUBLIC "../")

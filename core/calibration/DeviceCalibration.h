@@ -207,6 +207,11 @@ class DeviceCalibration {
    */
   Sophus::SE3d getT_Device_Cpf(CpfType cpfType = CpfType::Default) const;
 
+  /** @brief Returns the transform for `CpfType::UserBased`, or nullopt if none was supplied. */
+  const std::optional<Sophus::SE3d>& getUserProvidedT_Device_Cpf() const {
+    return userProvidedT_Device_Cpf_;
+  }
+
   /**
    * @brief returns calibrated `T_Device_Sensor` given a label.
    * You can return the CAD extrinsics value by specifying `getCadValue = true`.

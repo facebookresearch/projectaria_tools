@@ -34,7 +34,10 @@ class DeviceCadExtrinsics {
   DeviceCadExtrinsics() = default;
 
   /** Loads explicit sensor poses in CPF from a CAD CSV. The inverse pose of the origin sensor
-   * defines `T_Device_Cpf`. An empty CSV provides no CAD poses.
+   * defines `T_Device_Cpf`. An empty CSV provides no CAD poses. Each number is read as a decimal
+   * or hexadecimal `std::strtod` number in the "C" locale, so '.' is the decimal point whatever
+   * locale is installed. A field that is not one finite number, or a nonzero number that
+   * underflows to zero, throws `std::invalid_argument`; a subnormal number is kept.
    */
   static DeviceCadExtrinsics fromCsv(const std::string& csv, const std::string& originSensorLabel);
   /**

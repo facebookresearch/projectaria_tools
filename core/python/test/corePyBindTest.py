@@ -12,9 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import hashlib
+import io
+import itertools
+import json
+import math
 import os
 import pickle
 import unittest
+from collections.abc import Iterator
 
 import numpy as np
 from projectaria_tools.core import calibration, data_provider
@@ -31,6 +37,7 @@ from projectaria_tools.core.sensor_data import (
     TimeQueryOptions,
     TimeSyncMode,
 )
+from projectaria_tools.core.sophus import SE3
 from projectaria_tools.core.stream_id import StreamId
 
 vrs_filepath_list = [
@@ -41,6 +48,119 @@ vrs_filepath_list = [
 timecode_vrs_filepath = os.path.join(
     os.getenv("TEST_FOLDER"), "aria_unit_test_timecode_sequence_calib.vrs"
 )
+
+# The calibrations of `vrs_filepath_list`, pickled by a release that writes the 9-field
+# `DeviceCalibration` state, with the SHA-256 of each file. To regenerate them, build
+# projectaria_tools from the parent of the commit that added them and run, for each recording:
+#     with open(pickle_filepath, "wb") as f:
+#         pickle.dump(
+#             data_provider.create_vrs_data_provider(vrs_filepath).get_device_calibration(),
+#             f,
+#             protocol=5,
+#         )
+nine_field_pickles = [
+    (
+        os.path.join(
+            os.getenv("TEST_FOLDER"),
+            "aria_unit_test_sequence_calib_device_calibration.pickle",
+        ),
+        "a5ff4489eddf41bd2a7790dab94dcfaf9e7632d8d6f7d1c37315d0c1c74adca3",
+    ),
+    (
+        os.path.join(
+            os.getenv("TEST_FOLDER_GEN2"),
+            "aria_gen2_unit_test_sequence_device_calibration.pickle",
+        ),
+        "6c2d974411fcbd8a32f8e00b420aa191bccf51fb574dfcaf49d9312637f4b28c",
+    ),
+]
+
+
+def read_verified_fixture(filepath: str, sha256: str) -> bytes:
+    """The bytes of `filepath`. Raises if they do not match `sha256`, so a changed file is not
+    unpickled.
+    """
+    with open(filepath, "rb") as f:
+        data = f.read()
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise ValueError(f"{filepath} does not have the SHA-256 {sha256}")
+    return data
+
+
+class RecordedState:
+    """Takes the place of a projectaria_tools class when unpickling and keeps its state."""
+
+    def __setstate__(self, state) -> None:
+        self.state = state
+
+
+class StateRecordingUnpickler(pickle.Unpickler):
+    def find_class(self, module: str, name: str) -> type:
+        if module.startswith("_core_pybinds."):
+            return type(name, (RecordedState,), {})
+        return super().find_class(module, name)
+
+
+def pickled_state(data: bytes) -> object:
+    """The state tree that `data` holds, without running any projectaria_tools reader."""
+
+    def to_tree(value: object) -> object:
+        if isinstance(value, RecordedState):
+            return (type(value).__name__, to_tree(value.state))
+        if isinstance(value, (tuple, list)):
+            return [to_tree(item) for item in value]
+        if isinstance(value, dict):
+            return {key: to_tree(item) for key, item in value.items()}
+        if isinstance(value, np.ndarray):
+            return value.tolist()
+        return value
+
+    return to_tree(StateRecordingUnpickler(io.BytesIO(data)).load())
+
+
+# A build with another compiler, such as a public wheel, derives some floats of the same
+# recording a few units in the last place away from the build that wrote the fixtures, for
+# example a normalized quaternion or an inverted rectification matrix.
+FIXTURE_FLOAT_TOLERANCE = 1e-14
+
+
+def leaves(tree: object, path: str = "") -> Iterator[tuple[str, object]]:
+    """Each leaf of a state or JSON tree with its path, after the length or keys of its parent."""
+    if isinstance(tree, tuple):  # (class name, state) from `pickled_state`
+        yield from leaves(tree[1], f"{path}/{tree[0]}")
+    elif isinstance(tree, list):
+        yield f"{path}.len", len(tree)
+        for index, item in enumerate(tree):
+            yield from leaves(item, f"{path}[{index}]")
+    elif isinstance(tree, dict):
+        yield f"{path}.keys", sorted(tree)
+        for key in sorted(tree):
+            yield from leaves(tree[key], f"{path}[{key!r}]")
+    else:
+        yield path, tree
+
+
+def first_difference(got: object, want: object) -> str | None:
+    """The first leaf where two trees differ, or None. Paths, classes, lengths, keys, types and
+    non-float leaves must be equal; floats must agree to `FIXTURE_FLOAT_TOLERANCE`.
+    """
+    for (got_path, got_leaf), (want_path, want_leaf) in itertools.zip_longest(
+        leaves(got), leaves(want), fillvalue=(None, None)
+    ):
+        if got_path != want_path or type(got_leaf) is not type(want_leaf):
+            return f"{got_path} = {got_leaf!r}, expected {want_path} = {want_leaf!r}"
+        if isinstance(got_leaf, float):
+            equal = math.isclose(
+                got_leaf,
+                want_leaf,
+                rel_tol=FIXTURE_FLOAT_TOLERANCE,
+                abs_tol=FIXTURE_FLOAT_TOLERANCE,
+            )
+        else:
+            equal = got_leaf == want_leaf
+        if not equal:
+            return f"{got_path} = {got_leaf!r}, expected {want_leaf!r}"
+    return None
 
 
 def compare_camera_calib(calib1, calib2):
@@ -257,6 +377,184 @@ class PickleTests(unittest.TestCase):
                 if sensor_calib is None:
                     continue
                 compare_sensor_calib(sensor_calib, sensor_calib_unpickled)
+
+    def test_device_calibration_without_device_version(self) -> None:
+        calib = calibration.DeviceCalibration(
+            device_cad_extrinsics=calibration.DeviceCadExtrinsics(),
+            origin_label="cam1",
+            device_version=calibration.DeviceVersion.NotValid,
+        )
+
+        unpickled = pickle.loads(pickle.dumps(calib))
+
+        assert unpickled.get_device_version() == calibration.DeviceVersion.NotValid
+        assert unpickled.get_origin_label() == "cam1"
+
+    def test_device_calibration_keeps_device_class(self) -> None:
+        calib = calibration.device_calibration_from_json_string(
+            json.dumps(
+                {
+                    "DeviceClassInfo": {
+                        "DeviceClass": "CustomCameraRig",
+                        "BuildVersion": "",
+                    },
+                    "OriginSpecification": {"Type": "Custom", "ChildLabel": "cam1"},
+                }
+            )
+        )
+        assert calib is not None
+
+        unpickled = pickle.loads(pickle.dumps(calib))
+
+        assert unpickled.get_device_version_name() == "CustomCameraRig"
+        assert calibration.device_calibration_to_json_string(
+            unpickled
+        ) == calibration.device_calibration_to_json_string(calib)
+
+    def test_device_calibration_reads_nine_field_pickle(self) -> None:
+        for vrs_filepath, (pickle_filepath, sha256) in zip(
+            vrs_filepath_list, nine_field_pickles
+        ):
+            calib = data_provider.create_vrs_data_provider(
+                vrs_filepath
+            ).get_device_calibration()
+            unpickled = pickle.loads(read_verified_fixture(pickle_filepath, sha256))
+
+            assert unpickled.get_device_version() == calib.get_device_version()
+            assert unpickled.get_device_subtype() == calib.get_device_subtype()
+            assert unpickled.get_origin_label() == calib.get_origin_label()
+            assert unpickled.get_device_version_name() == ""
+            difference = first_difference(
+                json.loads(calibration.device_calibration_to_json_string(unpickled)),
+                json.loads(calibration.device_calibration_to_json_string(calib)),
+            )
+            assert difference is None, (
+                f"{os.path.basename(vrs_filepath)} JSON {difference}"
+            )
+            assert unpickled.get_all_labels() == calib.get_all_labels()
+            for label in calib.get_all_labels():
+                cad_pose = calib.get_transform_device_sensor(label, True)
+                unpickled_cad_pose = unpickled.get_transform_device_sensor(label, True)
+                assert (cad_pose is None) == (unpickled_cad_pose is None), label
+                if cad_pose is not None:
+                    assert np.array_equal(
+                        cad_pose.to_matrix(), unpickled_cad_pose.to_matrix()
+                    ), label
+
+    def test_device_calibration_without_additions_writes_nine_field_pickle(
+        self,
+    ) -> None:
+        # Releases with the 9-field state load the pickles in `nine_field_pickles`.
+        # A calibration with no user CPF and no device class beyond its device version must
+        # write the same state, field for field, so that they load its pickle too.
+        # Fields that are floats need only agree to `FIXTURE_FLOAT_TOLERANCE`.
+        for vrs_filepath, (pickle_filepath, sha256) in zip(
+            vrs_filepath_list, nine_field_pickles
+        ):
+            nine_field_pickle = read_verified_fixture(pickle_filepath, sha256)
+            from_vrs = data_provider.create_vrs_data_provider(
+                vrs_filepath
+            ).get_device_calibration()
+            from_pickle = pickle.loads(nine_field_pickle)
+            assert from_vrs.get_device_version_name() != ""
+            assert from_pickle.get_device_version_name() == ""
+            nine_field_state = pickled_state(nine_field_pickle)
+            assert len(nine_field_state[1]) == 9
+
+            for source, calib in (("VRS", from_vrs), ("fixture", from_pickle)):
+                difference = first_difference(
+                    pickled_state(pickle.dumps(calib)), nine_field_state
+                )
+                assert difference is None, (
+                    f"{os.path.basename(vrs_filepath)} from {source}: {difference}"
+                )
+
+    def test_device_calibration_keeps_user_cpf_with_a_built_in_device_version(
+        self,
+    ) -> None:
+        calib = data_provider.create_vrs_data_provider(
+            vrs_filepath_list[0]
+        ).get_device_calibration()
+        # A quarter turn about z and an offset, which the Gen1 CAD CPF does not have.
+        user_T_Device_Cpf = SE3.from_matrix(
+            np.array(
+                [
+                    [0.0, -1.0, 0.0, 0.03],
+                    [1.0, 0.0, 0.0, 0.02],
+                    [0.0, 0.0, 1.0, -0.01],
+                    [0.0, 0.0, 0.0, 1.0],
+                ]
+            )
+        )
+        with_user_cpf = calibration.DeviceCalibration.__new__(
+            calibration.DeviceCalibration
+        )
+        with_user_cpf.__setstate__(calib.__getstate__() + (user_T_Device_Cpf, ""))
+        assert with_user_cpf.get_device_version() == calibration.DeviceVersion.Gen1
+        assert not np.allclose(
+            with_user_cpf.get_transform_device_cpf(
+                calibration.CpfType.CadBased
+            ).to_matrix(),
+            user_T_Device_Cpf.to_matrix(),
+        )
+
+        restored = pickle.loads(pickle.dumps(with_user_cpf))
+
+        np.testing.assert_allclose(
+            restored.get_transform_device_cpf(
+                calibration.CpfType.UserBased
+            ).to_matrix(),
+            user_T_Device_Cpf.to_matrix(),
+            rtol=0,
+            atol=1e-12,
+        )
+
+    def test_cad_extrinsics_with_simulated_subtype(self) -> None:
+        cad = calibration.DeviceCadExtrinsics(
+            calibration.DeviceVersion.NotValid, "SimulatedDevice", "camera-slam-left"
+        )
+
+        unpickled = pickle.loads(pickle.dumps(cad))
+
+        assert unpickled.__getstate__() == cad.__getstate__()
+        assert unpickled.__getstate__()[1] == "SimulatedDevice"
+
+    def test_cad_extrinsics_reads_a_pose_state_only_if_every_row_is_a_pose(
+        self,
+    ) -> None:
+        header = "label,trans_x,trans_y,trans_z,YAxis_x,YAxis_y,YAxis_z,ZAxis_x,ZAxis_y,ZAxis_z\n"
+        origin_row = "cam1,0,0,0,0,1,0,0,0,1\n"
+        other_row = "cam2,1,2,3,0,1,0,0,0,1\n"
+        not_valid = calibration.DeviceVersion.NotValid
+
+        def restore(state: tuple) -> calibration.DeviceCadExtrinsics:
+            cad = calibration.DeviceCadExtrinsics.__new__(
+                calibration.DeviceCadExtrinsics
+            )
+            cad.__setstate__(state)
+            return cad
+
+        def labels(cad: calibration.DeviceCadExtrinsics) -> list[str]:
+            return sorted(
+                row.split(",")[0] for row in cad.__getstate__()[3].splitlines()[1:]
+            )
+
+        no_poses = (not_valid, "", "cam1", header)
+        assert restore(no_poses).__getstate__() == no_poses
+        assert labels(
+            restore((not_valid, "", "cam1", header + origin_row + other_row))
+        ) == ["cam1", "cam2"]
+
+        for state in [
+            (calibration.DeviceVersion.Gen1, "", "cam1", header + origin_row),
+            (not_valid, "DVT-S", "cam1", header + origin_row),
+            (not_valid, "", "cam1", origin_row + other_row),
+            (not_valid, "", "cam1", header + origin_row + origin_row),
+            (not_valid, "", "cam1", header + origin_row + "cam2,1,2,3\n"),
+            (not_valid, "", "cam1", header + origin_row + "\n"),
+        ]:
+            with self.assertRaises(RuntimeError, msg=str(state)):
+                restore(state)
 
 
 class CalibrationTests(unittest.TestCase):
