@@ -351,7 +351,7 @@ class AriaDataViewerConfig:
     connect_to_existing_viewer: bool = False
 
     # gRPC URL of the Rerun server to connect to when `connect_to_existing_viewer`
-    # is set (e.g. `rerun+http://127.0.0.1:9876/proxy`). None keeps the Rerun
+    # is set (e.g. `rerun+http://127.0.0.1:9876/relay`). None keeps the Rerun
     # default endpoint. Nothing is served by this process.
     grpc_url: Optional[str] = None
 
