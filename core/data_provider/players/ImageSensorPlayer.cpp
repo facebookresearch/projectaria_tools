@@ -25,39 +25,6 @@
 
 namespace projectaria::tools::data_provider {
 
-std::optional<projectaria::tools::image::ImageVariant> ImageData::imageVariant() const {
-  if (pixelFrame->getSpec().getImageFormat() == vrs::ImageFormat::JPG) {
-    std::shared_ptr<vrs::utils::PixelFrame> normalizedFrame;
-    pixelFrame->normalizeFrame(normalizedFrame, true);
-    if (!normalizedFrame) {
-      const_cast<ImageData*>(this)->pixelFrame = nullptr;
-    }
-    const_cast<ImageData*>(this)->pixelFrame = normalizedFrame;
-  }
-
-  if (pixelFrame) {
-    return image::fromPixelFrame(pixelFrame);
-  } else {
-    return std::nullopt;
-  }
-}
-
-vrs::PixelFormat ImageData::getPixelFormat() const {
-  return pixelFrame ? pixelFrame->getPixelFormat() : vrs::PixelFormat::UNDEFINED;
-}
-uint32_t ImageData::getWidth() const {
-  return pixelFrame ? pixelFrame->getWidth() : 0;
-}
-uint32_t ImageData::getHeight() const {
-  return pixelFrame ? pixelFrame->getHeight() : 0;
-}
-size_t ImageData::getStride() const {
-  return pixelFrame ? pixelFrame->getStride() : 0;
-}
-bool ImageData::isValid() const {
-  return pixelFrame != nullptr;
-}
-
 bool ImageSensorPlayer::onDataLayoutRead(
     const vrs::CurrentRecord& r,
     size_t blockIndex,

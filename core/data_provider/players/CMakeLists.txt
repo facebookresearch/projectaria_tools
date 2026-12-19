@@ -12,12 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# ImageData's member functions, without the players' decoding libraries
+add_library(image_data ImageData.cpp)
+target_link_libraries(image_data
+  PUBLIC
+  vrslib
+  vrs_utils
+  image
+  data_layout)
+target_include_directories(image_data PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
 # players library
 file(
   GLOB_RECURSE
   source_files
   *.cpp
 )
+list(REMOVE_ITEM source_files ${CMAKE_CURRENT_SOURCE_DIR}/ImageData.cpp)
 file(
   GLOB_RECURSE
   header_files
@@ -27,6 +38,7 @@ file(
 add_library(players ${source_files} ${header_files})
 target_link_libraries(players
   PUBLIC
+  image_data
   vrslib
   vrs_utils
   vrs_utils_xprs
