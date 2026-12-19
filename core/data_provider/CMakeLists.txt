@@ -44,11 +44,11 @@ target_link_libraries(sensor_data_type PUBLIC vrslib)
 
 add_library(sensor_data STATIC SensorData.cpp SensorData.h)
 target_include_directories(sensor_data PUBLIC "../")
-target_link_libraries(sensor_data PUBLIC error_handler sensor_data_type time_types vrslib players)
+target_link_libraries(sensor_data PUBLIC error_handler sensor_data_type time_types vrslib player_types image_data)
 
 add_library(sensor_configuration STATIC SensorConfiguration.cpp SensorConfiguration.h)
 target_include_directories(sensor_configuration PUBLIC "../")
-target_link_libraries(sensor_configuration PUBLIC error_handler sensor_data_type vrslib players)
+target_link_libraries(sensor_configuration PUBLIC error_handler sensor_data_type vrslib player_types)
 
 add_library(substream_selector STATIC SubstreamSelector.cpp SubstreamSelector.h)
 target_include_directories(substream_selector PUBLIC "../")
@@ -68,17 +68,18 @@ target_include_directories(file_metadata INTERFACE $<BUILD_INTERFACE:${CMAKE_CUR
 
 add_library(timesync_mapper STATIC TimeSyncMapper.cpp TimeSyncMapper.h)
 target_include_directories(timesync_mapper PUBLIC "../")
-target_link_libraries(timesync_mapper PUBLIC error_handler file_metadata vrslib players)
+target_link_libraries(timesync_mapper PUBLIC error_handler file_metadata vrslib player_types)
 
 add_library(neural_band_time_mapper STATIC NeuralBandTimeMapper.cpp NeuralBandTimeMapper.h)
 target_include_directories(neural_band_time_mapper PUBLIC "../")
-target_link_libraries(neural_band_time_mapper PUBLIC vrslib players)
+target_link_libraries(neural_band_time_mapper PUBLIC vrslib player_types)
 
 add_library(record_reader_interface STATIC RecordReaderInterface.cpp RecordReaderInterface.h)
 target_include_directories(record_reader_interface PUBLIC "../")
 target_link_libraries(record_reader_interface PUBLIC
         device_version
         neural_band_time_mapper
+        players
         sensor_data
         streamid_label_mapper
         nlohmann_json::nlohmann_json
