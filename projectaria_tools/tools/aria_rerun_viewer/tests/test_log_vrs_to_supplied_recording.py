@@ -26,6 +26,7 @@ from projectaria_tools.core.calibration import DeviceVersion
 from projectaria_tools.core.sensor_data import SensorDataType
 from projectaria_tools.tools.aria_rerun_viewer.aria_data_plotter import AriaDataViewer
 from projectaria_tools.tools.aria_rerun_viewer.aria_rerun_viewer import log_vrs_to_rerun
+from rerun.chunk import RrdReader
 
 
 class LogVrsToSuppliedRecordingTest(unittest.TestCase):
@@ -49,7 +50,7 @@ class LogVrsToSuppliedRecordingTest(unittest.TestCase):
     @staticmethod
     def _rrd_entity_paths(rrd_path: str) -> set[str]:
         """Entity paths in the `.rrd` file at `rrd_path`."""
-        chunk_store = rr.experimental.RrdReader(rrd_path).stream().collect()
+        chunk_store = RrdReader(rrd_path).stream().collect()
         return set(chunk_store.schema().entity_paths())
 
     def _provider_with_one_gps_sample(self) -> MagicMock:
