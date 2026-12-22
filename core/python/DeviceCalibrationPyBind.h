@@ -17,6 +17,7 @@
 #pragma once
 
 #include <fstream>
+#include <sstream>
 
 #include <calibration/CameraCalibrationFormat.h>
 #include <calibration/DeviceCalibration.h>
@@ -977,6 +978,40 @@ inline void declareSensorCalibration(py::module& m) {
               }));
 }
 
+// The poses of `cad` in the CSV format `DeviceCadExtrinsics::fromCsv` reads.
+inline std::string cadExtrinsicsCsv(const DeviceCadExtrinsics& cad) {
+  std::string csv = fmt::format("{}\n", DeviceCadExtrinsics::kCsvHeader);
+  for (const auto& label : cad.getAllLabels()) {
+    const std::optional<Sophus::SE3d> T_Cpf_Sensor = cad.getT_Cpf_Sensor(label);
+    if (T_Cpf_Sensor.has_value()) {
+      DeviceCadExtrinsics::appendCsvRow(csv, label, *T_Cpf_Sensor);
+    }
+  }
+  return csv;
+}
+
+// Rebuilds a CAD from the 4-field state that holds `cadExtrinsicsCsv`. The state has no device
+// version or subtype, and every row after the header is one distinct pose; a header alone gives a
+// CAD without poses.
+inline DeviceCadExtrinsics cadExtrinsicsFromPoseState(const py::tuple& t) {
+  const auto csv = t[3].cast<std::string>();
+  std::istringstream lines(csv);
+  std::string line;
+  if (t[0].cast<DeviceVersion>() != DeviceVersion::NotValid || !t[1].cast<std::string>().empty() ||
+      !std::getline(lines, line) || line != DeviceCadExtrinsics::kCsvHeader) {
+    throw std::runtime_error("Invalid state!");
+  }
+  size_t numRows = 0;
+  while (std::getline(lines, line)) {
+    ++numRows;
+  }
+  DeviceCadExtrinsics cad = DeviceCadExtrinsics::fromCsv(csv, t[2].cast<std::string>());
+  if (cad.getAllLabels().size() != numRows) {
+    throw std::runtime_error("Invalid state! Some CAD pose rows are invalid or repeat a label.");
+  }
+  return cad;
+}
+
 inline void declareDeviceCalibration(py::module& m) {
   py::class_<DeviceCadExtrinsics>(
       m, "DeviceCadExtrinsics", "This class retrieves fixed CAD extrinsics values for Aria Device")
@@ -991,11 +1026,25 @@ inline void declareDeviceCalibration(py::module& m) {
           "e.g. camera-slam-left")
       .def(
           py::pickle(
-              [](const DeviceCadExtrinsics& cad) {
+              [](const DeviceCadExtrinsics& cad) -> py::tuple {
+                // A CAD from `fromCsv` or the default constructor has no device version and no
+                // subtype. The version constructor cannot rebuild it, so its state holds the
+                // poses. The version constructor rebuilds all other CADs.
+                if (cad.getDeviceVersion() == DeviceVersion::NotValid &&
+                    cad.getDeviceSubType().empty()) {
+                  return py::make_tuple(
+                      cad.getDeviceVersion(),
+                      cad.getDeviceSubType(),
+                      cad.getOriginSensorLabel(),
+                      cadExtrinsicsCsv(cad));
+                }
                 return py::make_tuple(
                     cad.getDeviceVersion(), cad.getDeviceSubType(), cad.getOriginSensorLabel());
               },
               [](py::tuple t) {
+                if (t.size() == 4) {
+                  return cadExtrinsicsFromPoseState(t);
+                }
                 if (t.size() != 3) {
                   throw std::runtime_error("Invalid state!");
                 }
@@ -1171,8 +1220,8 @@ inline void declareDeviceCalibration(py::module& m) {
           "Load devignetting mask corresponding to the label and return as numpy array")
       .def(
           py::pickle(
-              [](const DeviceCalibration& calib) {
-                return py::make_tuple(
+              [](const DeviceCalibration& calib) -> py::tuple {
+                py::tuple state = py::make_tuple(
                     calib.getCameraCalibs(),
                     calib.getImuCalibs(),
                     calib.getMagnetometerCalibs(),
@@ -1182,11 +1231,25 @@ inline void declareDeviceCalibration(py::module& m) {
                     calib.getDeviceSubtype(),
                     calib.getOriginLabel(),
                     calib.getDeviceVersion());
+                // Earlier releases read only 9 fields. Add the user CPF and the version name only
+                // if the 9 fields lose data: a user CPF, or the name of a device with no built-in
+                // version. JSON export writes that name. A Gen1 or Gen2 name is not kept.
+                const bool needsUserCpfAndVersionName =
+                    calib.getUserProvidedT_Device_Cpf().has_value() ||
+                    (calib.getDeviceVersion() == DeviceVersion::NotValid &&
+                     !calib.getDeviceVersionName().empty());
+                if (needsUserCpfAndVersionName) {
+                  state = state +
+                      py::make_tuple(
+                              calib.getUserProvidedT_Device_Cpf(), calib.getDeviceVersionName());
+                }
+                return state;
               },
               [](py::tuple t) {
-                if (t.size() != 9) {
+                if (t.size() != 9 && t.size() != 11) {
                   throw std::runtime_error("Invalid state!");
                 }
+                const bool hasUserCpfAndVersionName = t.size() == 11;
 
                 return DeviceCalibration(
                     t[0].cast<std::map<std::string, CameraCalibration>>(),
@@ -1197,7 +1260,10 @@ inline void declareDeviceCalibration(py::module& m) {
                     t[5].cast<DeviceCadExtrinsics>(),
                     t[6].cast<std::string>(),
                     t[7].cast<std::string>(),
-                    t[8].cast<DeviceVersion>());
+                    t[8].cast<DeviceVersion>(),
+                    hasUserCpfAndVersionName ? t[9].cast<std::optional<Sophus::SE3d>>()
+                                             : std::nullopt,
+                    hasUserCpfAndVersionName ? t[10].cast<std::string>() : std::string());
               }));
 
   m.def(

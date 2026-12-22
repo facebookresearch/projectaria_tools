@@ -17,6 +17,8 @@
 #pragma once
 
 #include <optional>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -34,9 +36,18 @@ class DeviceCadExtrinsics {
   DeviceCadExtrinsics() = default;
 
   /** Loads explicit sensor poses in CPF from a CAD CSV. The inverse pose of the origin sensor
-   * defines `T_Device_Cpf`. An empty CSV provides no CAD poses.
+   * defines `T_Device_Cpf`. An empty CSV provides no CAD poses. Each number is read as a decimal
+   * or hexadecimal `std::strtod` number in the "C" locale, so '.' is the decimal point whatever
+   * locale is installed. A field that is not one finite number, or a nonzero number that
+   * underflows to zero, throws `std::invalid_argument`; a subnormal number is kept.
    */
   static DeviceCadExtrinsics fromCsv(const std::string& csv, const std::string& originSensorLabel);
+  /** The first line of a CAD CSV, which `fromCsv` skips. */
+  static constexpr std::string_view kCsvHeader =
+      "label,trans_x,trans_y,trans_z,YAxis_x,YAxis_y,YAxis_z,ZAxis_x,ZAxis_y,ZAxis_z";
+  /** Appends the CAD CSV row that `fromCsv` reads as the pose `T_Cpf_Sensor` of `label`. */
+  static void
+  appendCsvRow(std::string& csv, const std::string& label, const Sophus::SE3d& T_Cpf_Sensor);
   /**
    * @brief Construct for Cad extrinsics based on device version, sub type and origin label.
    * @param[in] deviceVersion the device version: {Gen1, Gen2}.
@@ -89,7 +100,7 @@ class DeviceCadExtrinsics {
   std::vector<std::string> getAllLabels() const;
 
  private:
-  DeviceVersion deviceVersion_;
+  DeviceVersion deviceVersion_ = DeviceVersion::NotValid;
   std::string deviceSubType_;
   std::string originSensorLabel_;
 
